@@ -28,6 +28,18 @@ func TestPlayerAssetsEmbedded(t *testing.T) {
 	if !strings.Contains(cssBody, ".mt-player") {
 		t.Fatal("player.css missing .mt-player")
 	}
+	if !strings.Contains(cssBody, "is-audio") {
+		t.Fatal("player.css missing audio poster layout")
+	}
+	if !strings.Contains(cssBody, ".mt-kind") {
+		t.Fatal("player.css missing audio kind badge")
+	}
+	if !strings.Contains(cssBody, "aspect-ratio: 16 / 9") {
+		t.Fatal("player.css should keep a 16:9 playback frame")
+	}
+	if strings.Contains(cssBody, ".mt-player.is-audio {\n  aspect-ratio: 1") {
+		t.Fatal("audio playback frame must not follow cover 1:1")
+	}
 	if !strings.Contains(cssBody, "border-radius: 6px") || !strings.Contains(cssBody, ".mt-player { border-radius: 4px; }") {
 		t.Fatal("player.css should use 6px corners on desktop and 4px on phones")
 	}
@@ -88,6 +100,18 @@ func TestPlayerAssetsEmbedded(t *testing.T) {
 	}
 	if !strings.Contains(html, "width: meta.width") || !strings.Contains(html, "height: meta.height") {
 		t.Fatal("watch.html should pass source width/height to the player")
+	}
+	if !strings.Contains(html, "kind: meta.kind") {
+		t.Fatal("watch.html should pass kind so audio uses poster layout")
+	}
+	if !strings.Contains(body, `opts.kind === "audio"`) {
+		t.Fatal("player.js should mark audio items")
+	}
+	if !strings.Contains(body, `is-audio`) || !strings.Contains(body, `String(16 / 9)`) {
+		t.Fatal("player.js should lock audio stage to 16:9")
+	}
+	if !strings.Contains(body, `data-kind`) || !strings.Contains(body, "音频") {
+		t.Fatal("player.js should show an audio badge on the watch frame")
 	}
 	if !strings.Contains(html, "@media (max-width: 640px)") || !strings.Contains(html, "padding: 0 0 16px") {
 		t.Fatal("watch.html should edge-to-edge the player on narrow phones")

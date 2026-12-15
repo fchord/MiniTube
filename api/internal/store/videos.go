@@ -155,9 +155,18 @@ func (p *Postgres) GetVideo(ctx context.Context, id string) (Video, error) {
 }
 
 func (p *Postgres) ListChannelVideos(ctx context.Context, channelID uuid.UUID, kind string, ownerView bool, limit int) ([]Video, error) {
-	q := videoSelect + ` WHERE v.channel_id = $1 AND v.kind = $2` + visibleVideoSQL(ownerView)
-	q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT $3`
-	rows, err := p.pool.Query(ctx, q, channelID, kind, limit)
+	q := videoSelect + ` WHERE v.channel_id = $1 AND `
+	var rows pgx.Rows
+	var err error
+	if kind == "long" {
+		q += `v.kind IN ('long', 'audio')` + visibleVideoSQL(ownerView)
+		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT $2`
+		rows, err = p.pool.Query(ctx, q, channelID, limit)
+	} else {
+		q += `v.kind = $2` + visibleVideoSQL(ownerView)
+		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT $3`
+		rows, err = p.pool.Query(ctx, q, channelID, kind, limit)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -567,16 +576,16 @@ func (p *Postgres) IncrementViews(ctx context.Context, id string) error {
 }
 
 type PlaybackClientReport struct {
-	VideoID         string
-	UserID          *uuid.UUID
-	Page            string
-	OS              string
-	OSVersion       string
-	Browser         string
-	BrowserVersion  string
-	HWCodecs        []string
-	UserAgent       string
-	Payload         []byte
+	VideoID        string
+	UserID         *uuid.UUID
+	Page           string
+	OS             string
+	OSVersion      string
+	Browser        string
+	BrowserVersion string
+	HWCodecs       []string
+	UserAgent      string
+	Payload        []byte
 }
 
 func (p *Postgres) InsertPlaybackClientReport(ctx context.Context, r PlaybackClientReport) error {

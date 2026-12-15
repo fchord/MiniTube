@@ -1,8 +1,8 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"embed"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"math"
@@ -145,8 +145,8 @@ func (s *Server) createVideo(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = "long"
 	}
-	if kind != "long" && kind != "short" {
-		writeError(w, http.StatusBadRequest, "bad_request", "kind must be long or short")
+	if kind != "long" && kind != "short" && kind != "audio" {
+		writeError(w, http.StatusBadRequest, "bad_request", "kind must be long, short, or audio")
 		return
 	}
 	vis := req.Visibility
@@ -246,6 +246,29 @@ func (s *Server) putVideoChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"index": idx})
+}
+
+func (s *Server) putVideoCover(w http.ResponseWriter, r *http.Request) {
+	u, _ := currentUser(r)
+	v, err := s.loadVideo(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if v.Channel.OwnerUserID != u.ID {
+		writeError(w, http.StatusForbidden, "forbidden", "forbidden")
+		return
+	}
+	if v.Status != "uploading" {
+		writeError(w, http.StatusConflict, "conflict", "not uploading")
+		return
+	}
+	ct := r.Header.Get("Content-Type")
+	if err := s.uploads.PutVideoCover(v.ID, io.LimitReader(r.Body, storage.MaxCoverBytes+1), ct); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) getVideo(w http.ResponseWriter, r *http.Request) {
@@ -446,20 +469,31 @@ func (s *Server) getPlayback(w http.ResponseWriter, r *http.Request) {
 	avcR, hevcR := splitRenditions(rends)
 	family := "avc"
 	chosen := avcR
-	if preferHEVC(clientHead.HWCodecs) && len(hevcR) > 0 {
-		family = "hevc"
-		chosen = hevcR
-	}
-	if len(chosen) == 0 {
-		chosen = rends
-		family = "avc"
-	}
-	masterKey := "hls/" + v.ID + "/" + family + "/master.m3u8"
-	if !s.uploads.Wait(r.Context(), masterKey, 2*time.Second) {
+	masterKey := ""
+	if v.Kind == "audio" || (len(rends) == 0 && len(aud) > 0) {
+		family = "audio"
+		chosen = nil
 		masterKey = "hls/" + v.ID + "/master.m3u8"
 		if !s.uploads.Wait(r.Context(), masterKey, 6*time.Second) {
 			writeError(w, http.StatusConflict, "not_ready", "not ready")
 			return
+		}
+	} else {
+		if preferHEVC(clientHead.HWCodecs) && len(hevcR) > 0 {
+			family = "hevc"
+			chosen = hevcR
+		}
+		if len(chosen) == 0 {
+			chosen = rends
+			family = "avc"
+		}
+		masterKey = "hls/" + v.ID + "/" + family + "/master.m3u8"
+		if !s.uploads.Wait(r.Context(), masterKey, 2*time.Second) {
+			masterKey = "hls/" + v.ID + "/master.m3u8"
+			if !s.uploads.Wait(r.Context(), masterKey, 6*time.Second) {
+				writeError(w, http.StatusConflict, "not_ready", "not ready")
+				return
+			}
 		}
 	}
 	_ = s.store.IncrementViews(r.Context(), v.ID)
@@ -682,8 +716,8 @@ func (s *Server) listChannelVideosReal(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = "long"
 	}
-	if kind != "long" && kind != "short" {
-		writeError(w, http.StatusBadRequest, "bad_request", "kind must be long or short")
+	if kind != "long" && kind != "short" && kind != "audio" {
+		writeError(w, http.StatusBadRequest, "bad_request", "kind must be long, short, or audio")
 		return
 	}
 	viewer := viewerID(r)

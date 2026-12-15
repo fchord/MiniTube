@@ -148,6 +148,9 @@ func TestPhase2VOD(t *testing.T) {
 	if pub.StatusCode != 200 || !strings.Contains(pub.body, "选择文件") {
 		t.Fatalf("publish page: %d", pub.StatusCode)
 	}
+	if !strings.Contains(pub.body, "音频") || !strings.Contains(pub.body, `name="media"`) || !strings.Contains(pub.body, "/cover") {
+		t.Fatalf("publish page missing audio option: %d", pub.StatusCode)
+	}
 }
 
 func putVideoChunks(t *testing.T, tsURL, token, videoID string, raw []byte) {

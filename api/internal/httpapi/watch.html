@@ -79,6 +79,7 @@
         duration: meta.durationMs ? meta.durationMs / 1000 : 0,
         width: meta.width || 0,
         height: meta.height || 0,
+        kind: meta.kind || "",
       });
     }
     main().catch(e => { slog("fail", e && e.message); errEl.textContent = e.message; });

@@ -22,13 +22,13 @@ import (
 )
 
 type probe struct {
-	Width, Height     int
-	DurationMs        int
-	HasAudio          bool
-	HasSubs           bool
-	AudioCodec        string
-	AudioChannels     int
-	AudioBitrateKbps  int
+	Width, Height    int
+	DurationMs       int
+	HasAudio         bool
+	HasSubs          bool
+	AudioCodec       string
+	AudioChannels    int
+	AudioBitrateKbps int
 }
 
 func persistCtx() (context.Context, context.CancelFunc) {
@@ -65,6 +65,9 @@ func Process(ctx context.Context, st *store.Postgres, fs *storage.Local, video s
 	src, err := fs.Abs(*video.SourceObjectKey)
 	if err != nil {
 		return fail(st, video.ID, "source path")
+	}
+	if video.Kind == "audio" {
+		return processAudio(ctx, st, fs, video, src)
 	}
 	info, err := ffprobe(ctx, src)
 	if err != nil {
@@ -221,6 +224,96 @@ func Process(ctx context.Context, st *store.Postgres, fs *storage.Local, video s
 	return err
 }
 
+func processAudio(ctx context.Context, st *store.Postgres, fs *storage.Local, video store.Video, src string) error {
+	info, err := ffprobeMedia(ctx, src)
+	if err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	if !info.HasAudio {
+		return fail(st, video.ID, "no audio stream")
+	}
+	outPrefix := filepath.ToSlash(filepath.Join("hls", video.ID))
+	outDir, err := fs.Abs(outPrefix)
+	if err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	labels := []string{"音频"}
+	audioRung := ladderRung{Family: "audio", AudioK: 128, Bandwidth: audioVBRPeakBps, Codec: "mp4a"}
+	writeProgress(outDir, labels, 0, 0, audioRung)
+	slog.Info("transcode audio", "id", video.ID, "durationMs", info.DurationMs, "vbr", audioVBRQ)
+
+	aRel := outPrefix + "/audio"
+	aAbs, err := fs.Abs(aRel)
+	if err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	if err := os.MkdirAll(aAbs, 0o755); err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	if !rungComplete(aAbs, info.DurationMs) {
+		args := audioHLSVBRArgs(src, filepath.Join(aAbs, "index.m3u8"), filepath.Join(aAbs, "seg_%03d.ts"))
+		if err := runFFmpegProgress(ctx, args, info.DurationMs, func(ratio float64) {
+			writeProgress(outDir, labels, 0, ratio, audioRung)
+		}); err != nil {
+			return fail(st, video.ID, err.Error())
+		}
+	}
+	if err := writeAudioMaster(filepath.Join(outDir, "master.m3u8")); err != nil {
+		return fail(st, video.ID, err.Error())
+	}
+	writeProgress(outDir, labels, 0, 1, audioRung)
+
+	thumbRel := outPrefix + "/thumb.jpg"
+	thumbAbs, _ := fs.Abs(thumbRel)
+	if cover, ok := fs.VideoCoverPath(video.ID); ok {
+		_ = runFFmpeg(ctx, []string{"-y", "-i", cover, "-frames:v", "1", "-q:v", "3", thumbAbs})
+	}
+	if _, err := os.Stat(thumbAbs); err != nil && info.Width >= 16 && info.Height >= 16 {
+		ss := "1"
+		if info.DurationMs > 3000 {
+			ss = fmt.Sprintf("%.2f", float64(info.DurationMs)/1000.0*0.1)
+		}
+		_ = runFFmpeg(ctx, []string{"-y", "-ss", ss, "-i", src, "-frames:v", "1", "-q:v", "3", thumbAbs})
+	}
+	if _, err := os.Stat(thumbAbs); err != nil {
+		_ = runFFmpeg(ctx, []string{"-y", "-f", "lavfi", "-i", "color=c=0x222222:s=800x800:d=1", "-frames:v", "1", "-q:v", "3", thumbAbs})
+	}
+	if _, err := os.Stat(thumbAbs); err != nil {
+		thumbRel = ""
+	}
+	thumbURL := ""
+	if thumbRel != "" {
+		thumbURL = fs.URL(thumbRel)
+	}
+
+	db, cancel := persistCtx()
+	err = st.SaveTranscodeSuccess(db, video.ID, store.TranscodeResult{
+		DurationMs:   info.DurationMs,
+		Width:        0,
+		Height:       0,
+		AspectRatio:  1,
+		ThumbnailKey: thumbURL,
+		Audio:        []store.AudioTrack{{Language: "und", Label: "Default", IsDefault: true, PlaylistKey: aRel + "/index.m3u8"}},
+	})
+	cancel()
+	if err == nil {
+		fs.RemovePrefix("tmp/" + video.ID)
+		slog.Info("transcode audio ready", "id", video.ID)
+	}
+	return err
+}
+
+func writeAudioMaster(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	body := fmt.Sprintf("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=%d,CODECS=\"mp4a.40.2\"\naudio/index.m3u8\n", audioVBRPeakBps)
+	return os.WriteFile(path, []byte(body), 0o644)
+}
+
 func encodeVideoRung(ctx context.Context, src string, info probe, rung ladderRung, abs, playlist string, onRatio func(float64)) error {
 	seg := filepath.Join(abs, "seg_%03d.ts")
 	copyA := shouldCopyAudio(info, rung.AudioK)
@@ -343,6 +436,17 @@ func outputSize(srcW, srcH, rungH int) (w, h int) {
 }
 
 func ffprobe(ctx context.Context, src string) (probe, error) {
+	p, err := ffprobeMedia(ctx, src)
+	if err != nil {
+		return probe{}, err
+	}
+	if p.Width == 0 || p.Height == 0 {
+		return probe{}, fmt.Errorf("no video stream")
+	}
+	return p, nil
+}
+
+func ffprobeMedia(ctx context.Context, src string) (probe, error) {
 	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", src)
 	out, err := cmd.Output()
 	if err != nil {
@@ -350,12 +454,15 @@ func ffprobe(ctx context.Context, src string) (probe, error) {
 	}
 	var parsed struct {
 		Streams []struct {
-			CodecType string `json:"codec_type"`
-			CodecName string `json:"codec_name"`
-			Width     int    `json:"width"`
-			Height    int    `json:"height"`
-			Channels  int    `json:"channels"`
-			BitRate   string `json:"bit_rate"`
+			CodecType   string `json:"codec_type"`
+			CodecName   string `json:"codec_name"`
+			Width       int    `json:"width"`
+			Height      int    `json:"height"`
+			Channels    int    `json:"channels"`
+			BitRate     string `json:"bit_rate"`
+			Disposition struct {
+				AttachedPic int `json:"attached_pic"`
+			} `json:"disposition"`
 		} `json:"streams"`
 		Format struct {
 			Duration string `json:"duration"`
@@ -368,6 +475,9 @@ func ffprobe(ctx context.Context, src string) (probe, error) {
 	for _, s := range parsed.Streams {
 		switch s.CodecType {
 		case "video":
+			if s.Disposition.AttachedPic == 1 {
+				continue
+			}
 			if p.Width == 0 {
 				p.Width, p.Height = s.Width, s.Height
 			}
@@ -386,9 +496,6 @@ func ffprobe(ctx context.Context, src string) (probe, error) {
 	}
 	if d, err := strconv.ParseFloat(parsed.Format.Duration, 64); err == nil {
 		p.DurationMs = int(d * 1000)
-	}
-	if p.Width == 0 || p.Height == 0 {
-		return probe{}, fmt.Errorf("no video stream")
 	}
 	return p, nil
 }
