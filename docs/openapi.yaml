@@ -1460,8 +1460,8 @@ components:
 
     VideoKind:
       type: string
-      enum: [long, short]
-      description: 业务类型。Phase 2 客户端只创建 long。
+      enum: [long, short, audio]
+      description: 业务类型。long 为长视频，short 为短视频，audio 为纯音频（频道列表里与 long 一起出现）。
 
     VideoStatus:
       type: string

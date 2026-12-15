@@ -15,7 +15,7 @@ CREATE EXTENSION IF NOT EXISTS citext;
 
 CREATE TYPE user_status AS ENUM ('active', 'disabled', 'deleted');
 CREATE TYPE channel_visibility AS ENUM ('public', 'unlisted', 'private');
-CREATE TYPE video_kind AS ENUM ('long', 'short');
+CREATE TYPE video_kind AS ENUM ('long', 'short', 'audio');
 CREATE TYPE video_status AS ENUM (
     'draft',
     'uploading',

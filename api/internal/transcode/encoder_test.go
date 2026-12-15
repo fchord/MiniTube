@@ -133,6 +133,18 @@ func TestHevcHLSCodec(t *testing.T) {
 	}
 }
 
+func TestAudioHLSVBRArgs(t *testing.T) {
+	got := strings.Join(audioHLSVBRArgs("/tmp/a.mp3", "/tmp/index.m3u8", "/tmp/seg_%03d.ts"), " ")
+	for _, need := range []string{"-c:a aac", "-q:a 1.5", "-ac 2", "-profile:a aac_low", "-hls_time 4"} {
+		if !strings.Contains(got, need) {
+			t.Fatalf("missing %q in %s", need, got)
+		}
+	}
+	if strings.Contains(got, "-b:a") {
+		t.Fatal("pure audio HLS must not pin CBR -b:a")
+	}
+}
+
 func TestShouldCopyAudio(t *testing.T) {
 	ok := probe{HasAudio: true, AudioCodec: "aac", AudioChannels: 2, AudioBitrateKbps: 96}
 	if !shouldCopyAudio(ok, 128) {

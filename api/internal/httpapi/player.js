@@ -129,6 +129,7 @@
       '<div class="mt-stage">' +
         '<video playsinline></video>' +
       "</div>" +
+      '<span class="mt-kind" data-kind hidden>音频</span>' +
       '<p class="mt-error" data-err></p>' +
       '<div class="mt-hud" data-hud hidden></div>' +
       '<div class="mt-gestures" data-gestures></div>' +
@@ -165,6 +166,7 @@
 
     const video = root.querySelector("video");
     const stage = root.querySelector(".mt-stage");
+    const kindEl = root.querySelector("[data-kind]");
     const errEl = root.querySelector("[data-err]");
     const chrome = root.querySelector(".mt-chrome");
     const gestures = root.querySelector("[data-gestures]");
@@ -271,6 +273,11 @@
       return (Math.round(r * 100) / 100) + ":1";
     }
     function applyAspect() {
+      if (root.classList.contains("is-audio")) {
+        root.style.setProperty("--mt-ar", String(16 / 9));
+        stage.style.setProperty("--mt-ar", String(16 / 9));
+        return;
+      }
       const spec = ASPECTS.find(function (a) { return a.id === prefs.aspect; }) || ASPECTS[0];
       const ar = spec.ratio || sourceRatio();
       root.style.setProperty("--mt-ar", String(ar));
@@ -1155,6 +1162,8 @@
         wantPlay = !!opts.autoplay;
         onTimeupdateCb = typeof opts.onTimeupdate === "function" ? opts.onTimeupdate : null;
         onHlsError = typeof opts.onHlsError === "function" ? opts.onHlsError : null;
+        root.classList.toggle("is-audio", opts.kind === "audio");
+        if (kindEl) kindEl.hidden = opts.kind !== "audio";
         if (opts.poster) video.poster = opts.poster;
         applyAspect();
         applyMirror();

@@ -22,17 +22,26 @@ const (
 
 	familyAVC  = "avc"
 	familyHEVC = "hevc"
+
+	// Native AAC VBR: higher -q:a is better. 1.5 is roughly the old 128k CBR
+	// quality on typical stereo; silence/speech drop well below, dense music
+	// can peak near audioVBRPeakBps (HLS BANDWIDTH).
+	audioVBRQ       = "1.5"
+	audioVBRPeakBps = 192_000
 )
 
 type ladderRung struct {
-	Family            string
-	Height            int
-	VideoK, AudioK    int
-	Bandwidth         int
-	Codec             string
+	Family         string
+	Height         int
+	VideoK, AudioK int
+	Bandwidth      int
+	Codec          string
 }
 
 func (r ladderRung) Label() string {
+	if r.Family == "audio" {
+		return "音频"
+	}
 	if r.Family == familyHEVC {
 		return fmt.Sprintf("H.265 %dp", r.Height)
 	}
@@ -365,6 +374,10 @@ func audioArgs(bitrateK int, copy bool) []string {
 	return muxAudioArgs(true, bitrateK, copy)
 }
 
+func audioVBRArgs() []string {
+	return []string{"-c:a", "aac", "-q:a", audioVBRQ, "-ac", "2", "-profile:a", "aac_low"}
+}
+
 func shouldCopyAudio(info probe, targetK int) bool {
 	if !info.HasAudio {
 		return false
@@ -384,11 +397,14 @@ func shouldCopyAudio(info probe, targetK int) bool {
 func audioHLSArgs(src, playlist, segPattern string, bitrateK int, copy bool) []string {
 	args := []string{"-y", "-i", src, "-vn"}
 	args = append(args, audioArgs(bitrateK, copy)...)
-	args = append(args,
-		"-hls_time", "4", "-hls_playlist_type", "vod",
-		"-hls_segment_filename", segPattern,
-		playlist,
-	)
+	args = append(args, hlsTail(segPattern, playlist)...)
+	return args
+}
+
+func audioHLSVBRArgs(src, playlist, segPattern string) []string {
+	args := []string{"-y", "-i", src, "-vn"}
+	args = append(args, audioVBRArgs()...)
+	args = append(args, hlsTail(segPattern, playlist)...)
 	return args
 }
 

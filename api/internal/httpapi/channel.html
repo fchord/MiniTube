@@ -67,6 +67,12 @@
       aspect-ratio: 16 / 9;
     }
     .media-card.short .thumb-wrap { aspect-ratio: 9 / 16; }
+    .media-card.audio .thumb-wrap { aspect-ratio: 1; }
+    .thumb-kind {
+      position: absolute; left: 6px; top: 6px; z-index: 2;
+      background: rgba(0,0,0,.65); color: #eee; font-size: .7rem;
+      padding: 2px 6px; border-radius: 4px;
+    }
     .media-card .thumb-link {
       position: absolute;
       inset: 0;
@@ -448,7 +454,7 @@
     }
     function mediaCard(href, thumbUrl, title, kind, views, when, vis, opts) {
       opts = opts || {};
-      const cls = kind === "short" ? "media-card short" : "media-card";
+      const cls = kind === "short" ? "media-card short" : (kind === "audio" ? "media-card audio" : "media-card");
       const thumb = thumbUrl
         ? `<img class="thumb" src="${esc(thumbUrl)}" alt="">`
         : `<div class="thumb-empty"></div>`;
@@ -466,6 +472,7 @@
       } else if (!MANAGE && vis === "private") {
         extras += `<span class="vis-private" title="私藏" aria-label="私藏">${EYE_CLOSED}</span>`;
       }
+      if (kind === "audio") extras += `<span class="thumb-kind">音频</span>`;
       if (opts.liveStart) {
         extras += `<span class="thumb-dur" data-live-start="${esc(opts.liveStart)}">${esc(fmtHMS(Date.now() - new Date(opts.liveStart).getTime()))}</span>`;
       } else if (opts.durationMs != null && Number.isFinite(Number(opts.durationMs))) {
@@ -479,7 +486,7 @@
         hrefPrefix + v.id + (extra.query || ""),
         v.thumbnailUrl,
         v.title,
-        kind,
+        v.kind || kind,
         v.viewCount,
         v.publishedAt || v.createdAt,
         v.visibility,

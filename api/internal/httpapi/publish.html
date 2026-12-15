@@ -65,13 +65,28 @@
       <label><input type="radio" name="vis" value="public" checked/> 公开</label>
       <label><input type="radio" name="vis" value="private"/> 私藏</label>
     </div>
-    <label>视频文件</label>
+    <div id="mediaTypeWrap">
+      <label>内容类型</label>
+      <div class="vis">
+        <label><input type="radio" name="media" value="video" checked/> 视频</label>
+        <label><input type="radio" name="media" value="audio"/> 音频</label>
+      </div>
+    </div>
+    <label id="fileLabel">视频文件</label>
     <div class="file-row">
       <button type="button" id="pick">选择文件</button>
       <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv,.mpg,.mpeg" hidden/>
     </div>
-    <canvas class="preview empty" id="preview" width="250" height="140"></canvas>
     <p class="fname" id="fname"></p>
+    <div id="coverWrap" hidden>
+      <label>封面图（可选）</label>
+      <div class="file-row">
+        <button type="button" id="pickCover">选择封面</button>
+        <input id="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" hidden/>
+      </div>
+      <p class="fname" id="coverName"></p>
+    </div>
+    <canvas class="preview empty" id="preview" width="250" height="140"></canvas>
     <div class="prog">
       <div class="prog-row">
         <span class="prog-label">上传进度</span>
@@ -102,11 +117,15 @@
     const kind = qs.get("kind") === "short" ? "short" : "long";
     document.getElementById("heading").textContent = kind === "short" ? "发布短视频" : "发布视频";
     document.title = (kind === "short" ? "发布短视频" : "发布视频") + " · MiniTube";
+    if (kind === "short") {
+      document.getElementById("mediaTypeWrap").hidden = true;
+    }
 
     const titleEl = document.getElementById("title");
     const fileEl = document.getElementById("file");
     const preview = document.getElementById("preview");
     const fnameEl = document.getElementById("fname");
+    const coverNameEl = document.getElementById("coverName");
     const uploadBtn = document.getElementById("upload");
     const cancelBtn = document.getElementById("cancel");
     const errEl = document.getElementById("err");
@@ -122,7 +141,11 @@
       preview.height = 250;
     }
 
+    const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv,.mpg,.mpeg";
+    const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/aac,audio/flac,audio/ogg,audio/wav,audio/webm,video/mp4,video/webm,.mp3,.m4a,.aac,.flac,.ogg,.wav,.opus,.mp4,.webm,.mov,.mkv";
+
     let file = null;
+    let coverFile = null;
     let videoId = "";
     let cancelled = false;
     let objectUrl = "";
@@ -142,6 +165,20 @@
     function vis() {
       const el = document.querySelector("input[name=vis]:checked");
       return el ? el.value : "public";
+    }
+    function mediaKind() {
+      if (kind === "short") return "short";
+      const el = document.querySelector("input[name=media]:checked");
+      return el && el.value === "audio" ? "audio" : "long";
+    }
+    function syncMediaUI() {
+      const audio = mediaKind() === "audio";
+      document.getElementById("heading").textContent = audio ? "发布音频" : (kind === "short" ? "发布短视频" : "发布视频");
+      document.title = document.getElementById("heading").textContent + " · MiniTube";
+      document.getElementById("fileLabel").textContent = audio ? "音频或视频文件" : "视频文件";
+      fileEl.accept = audio ? AUDIO_ACCEPT : VIDEO_ACCEPT;
+      document.getElementById("coverWrap").hidden = !audio;
+      preview.classList.toggle("portrait", kind === "short" && !audio);
     }
     function back() {
       location.href = handle ? ("/c/" + encodeURIComponent(handle)) : "/";
@@ -167,8 +204,12 @@
         tcMeta.textContent = Math.round(pct) + "%";
       }
     }
+    function suggestTitle(name) {
+      const base = String(name || "").replace(/\.[^.]+$/, "").trim();
+      return base;
+    }
     function syncUploadEnabled() {
-      uploadBtn.disabled = !file || !titleEl.value.trim() || !!videoId;
+      uploadBtn.disabled = !channelId || !file || !titleEl.value.trim() || !!videoId;
     }
     function drawCover(ctx, video, dw, dh) {
       const vw = video.videoWidth || dw;
@@ -211,10 +252,45 @@
 
     titleEl.addEventListener("input", syncUploadEnabled);
     document.getElementById("pick").addEventListener("click", () => fileEl.click());
+    document.querySelectorAll("input[name=media]").forEach(el => {
+      el.addEventListener("change", () => {
+        file = null;
+        coverFile = null;
+        fileEl.value = "";
+        document.getElementById("cover").value = "";
+        fnameEl.textContent = "";
+        coverNameEl.textContent = "";
+        syncMediaUI();
+        syncUploadEnabled();
+      });
+    });
     fileEl.addEventListener("change", () => {
       file = fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
       fnameEl.textContent = file ? file.name : "";
-      if (file) drawPreview(file);
+      if (file && !titleEl.value.trim()) titleEl.value = suggestTitle(file.name);
+      if (file && mediaKind() !== "audio") drawPreview(file);
+      syncUploadEnabled();
+    });
+    document.getElementById("pickCover").addEventListener("click", () => document.getElementById("cover").click());
+    document.getElementById("cover").addEventListener("change", () => {
+      const inp = document.getElementById("cover");
+      coverFile = inp.files && inp.files[0] ? inp.files[0] : null;
+      coverNameEl.textContent = coverFile ? coverFile.name : "";
+      if (coverFile) {
+        const url = URL.createObjectURL(coverFile);
+        const img = new Image();
+        img.onload = () => {
+          const ctx = preview.getContext("2d");
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, preview.width, preview.height);
+          const scale = Math.max(preview.width / img.width, preview.height / img.height);
+          const dw = img.width * scale, dh = img.height * scale;
+          ctx.drawImage(img, (preview.width - dw) / 2, (preview.height - dh) / 2, dw, dh);
+          preview.classList.remove("empty");
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      }
       syncUploadEnabled();
     });
 
@@ -344,7 +420,7 @@
       errEl.textContent = "";
       if (!file || !titleEl.value.trim()) return;
       if (file.size > MAX_VIDEO_BYTES) {
-        errEl.textContent = "视频不能超过 5GB";
+        errEl.textContent = mediaKind() === "audio" ? "音频不能超过 5GB" : "视频不能超过 5GB";
         return;
       }
       cancelled = false;
@@ -358,15 +434,27 @@
         const created = await api("POST", "/v1/videos", {
           channelId: channelId,
           title: titleEl.value.trim(),
-          kind: kind,
+          kind: mediaKind(),
           visibility: vis(),
-          mimeType: file.type || "video/mp4",
+          mimeType: file.type || (mediaKind() === "audio" ? "audio/mpeg" : "video/mp4"),
           filename: file.name,
           size: file.size
         });
         videoId = created.video.id;
         const chunkSize = created.upload.chunkSize || (8 * 1024 * 1024);
         await uploadChunks(file, videoId, chunkSize);
+        if (coverFile) {
+          const cr = await fetch(API + "/v1/videos/" + videoId + "/cover", {
+            method: "PUT",
+            headers: Object.assign(headers(false), { "Content-Type": coverFile.type || "image/jpeg" }),
+            body: coverFile
+          });
+          if (!cr.ok) {
+            let msg = "封面上传失败";
+            try { msg = (await cr.json()).message || msg; } catch {}
+            throw new Error(msg);
+          }
+        }
         abortUploads();
         cancelBtn.disabled = true;
         statusEl.textContent = "正在转码…";
@@ -416,6 +504,7 @@
         return;
       }
       try {
+        syncMediaUI();
         const me = await api("GET", "/v1/me");
         if (handle) {
           const ch = await api("GET", "/v1/channels/" + encodeURIComponent(handle));

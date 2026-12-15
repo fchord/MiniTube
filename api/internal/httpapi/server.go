@@ -147,6 +147,7 @@ func New(cfg config.Config, st *store.Postgres, jwt *auth.JWT, mail mailer.Sende
 		r.With(s.requireAuth).Delete("/videos/{videoId}", s.deleteVideo)
 		r.With(s.requireAuth).Post("/videos/{videoId}/complete-upload", s.completeUpload)
 		r.With(s.requireAuth).Put("/videos/{videoId}/chunks/{index}", s.putVideoChunk)
+		r.With(s.requireAuth).Put("/videos/{videoId}/cover", s.putVideoCover)
 		r.With(s.optionalAuth).Get("/videos/{videoId}/playback", s.getPlayback)
 		r.With(s.optionalAuth).Post("/videos/{videoId}/playback", s.getPlayback)
 		r.With(s.requireAuth).Put("/videos/{videoId}/progress", s.putProgress)

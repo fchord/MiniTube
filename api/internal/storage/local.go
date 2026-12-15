@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 
 const (
 	maxAvatarBytes = 5 << 20
+	MaxCoverBytes  = 8 << 20
 	MaxVideoBytes  = 5 << 30
 	VideoChunkSize = 8 << 20
 )
@@ -35,6 +37,17 @@ var videoExt = map[string]string{
 	"video/quicktime":  ".mov",
 	"video/x-matroska": ".mkv",
 	"video/mpeg":       ".mpg",
+	"audio/mpeg":       ".mp3",
+	"audio/mp3":        ".mp3",
+	"audio/mp4":        ".m4a",
+	"audio/aac":        ".aac",
+	"audio/x-m4a":      ".m4a",
+	"audio/flac":       ".flac",
+	"audio/ogg":        ".ogg",
+	"audio/opus":       ".opus",
+	"audio/wav":        ".wav",
+	"audio/x-wav":      ".wav",
+	"audio/webm":       ".webm",
 }
 
 type pending struct {
@@ -298,7 +311,8 @@ func matchMIME(allowed map[string]string, mimeType string) (ext, normalized stri
 func extFromFilename(name string) string {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
-	case ".mp4", ".webm", ".mov", ".mkv", ".mpg", ".mpeg":
+	case ".mp4", ".webm", ".mov", ".mkv", ".mpg", ".mpeg",
+		".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wav":
 		return ext
 	default:
 		return ""
@@ -459,6 +473,66 @@ func (l *Local) MergeVideo(videoID string) (string, error) {
 		return "", fmt.Errorf("size mismatch")
 	}
 	return outKey, nil
+}
+
+func (l *Local) PutVideoCover(videoID string, r io.Reader, contentType string) error {
+	ext, _, err := matchMIME(imageMIME, contentType)
+	if err != nil {
+		head := make([]byte, 512)
+		n, _ := io.ReadFull(r, head)
+		head = head[:n]
+		detected := http.DetectContentType(head)
+		ext, _, err = matchMIME(imageMIME, detected)
+		if err != nil {
+			return fmt.Errorf("unsupported cover type")
+		}
+		r = io.MultiReader(bytes.NewReader(head), r)
+	}
+	key := filepath.ToSlash(filepath.Join("tmp", videoID, "cover"+ext))
+	dest, err := l.safePath(key)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	tmp := dest + ".tmp"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(f, io.LimitReader(r, MaxCoverBytes+1))
+	cerr := f.Close()
+	if err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if cerr != nil {
+		_ = os.Remove(tmp)
+		return cerr
+	}
+	if n < 1 {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("empty cover")
+	}
+	if n > MaxCoverBytes {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("cover too large")
+	}
+	return os.Rename(tmp, dest)
+}
+
+func (l *Local) VideoCoverPath(videoID string) (string, bool) {
+	for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp", ".gif"} {
+		p, err := l.Abs(filepath.ToSlash(filepath.Join("tmp", videoID, "cover"+ext)))
+		if err != nil {
+			continue
+		}
+		if st, e := os.Stat(p); e == nil && !st.IsDir() {
+			return p, true
+		}
+	}
+	return "", false
 }
 
 func (l *Local) AbortVideoTmp(videoID string) {
