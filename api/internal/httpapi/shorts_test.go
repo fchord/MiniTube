@@ -99,6 +99,13 @@ func TestShortsPlaybackPage(t *testing.T) {
 	if !strings.Contains(string(ch), `query: "?ch="`) {
 		t.Fatal("channel.html should pass ch= into shorts links")
 	}
+	chBody := string(ch)
+	if strings.Contains(chBody, ".media-card.audio .thumb-wrap { aspect-ratio: 1; }") {
+		t.Fatal("audio channel thumbs should use the long-video 16:9 frame")
+	}
+	if !strings.Contains(chBody, "object-fit: contain") || !strings.Contains(chBody, "个音频") {
+		t.Fatal("channel thumbs should letterbox covers and show audio counts")
+	}
 	for _, name := range []string{"shorts-engine.js", "shorts-worklet.js", "shorts-worker.js", "shorts-decode-worker.js", "client-cap.js"} {
 		if _, err := watchHTML.ReadFile(name); err != nil {
 			t.Fatalf("missing %s: %v", name, err)

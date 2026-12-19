@@ -214,6 +214,7 @@ func (p *Postgres) IsSubscribed(ctx context.Context, userID, channelID uuid.UUID
 
 type ChannelContentCounts struct {
 	Videos int64
+	Audios int64
 	Shorts int64
 	Lives  int64
 	Posts  int64
@@ -223,11 +224,12 @@ func (p *Postgres) CountChannelContent(ctx context.Context, channelID uuid.UUID,
 	q := `
 		SELECT
 			(SELECT count(*) FROM videos v WHERE v.channel_id = $1 AND v.kind = 'long'` + visibleVideoSQL(ownerView) + `),
+			(SELECT count(*) FROM videos v WHERE v.channel_id = $1 AND v.kind = 'audio'` + visibleVideoSQL(ownerView) + `),
 			(SELECT count(*) FROM videos v WHERE v.channel_id = $1 AND v.kind = 'short'` + visibleVideoSQL(ownerView) + `),
 			(SELECT count(*) FROM live_streams l WHERE l.channel_id = $1` + visibleLiveSQL(ownerView) + `),
 			(SELECT count(*) FROM posts WHERE channel_id = $1)`
 	var out ChannelContentCounts
-	err := p.pool.QueryRow(ctx, q, channelID).Scan(&out.Videos, &out.Shorts, &out.Lives, &out.Posts)
+	err := p.pool.QueryRow(ctx, q, channelID).Scan(&out.Videos, &out.Audios, &out.Shorts, &out.Lives, &out.Posts)
 	return out, err
 }
 

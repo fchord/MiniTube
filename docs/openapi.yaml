@@ -1399,6 +1399,10 @@ components:
           type: integer
           format: int64
           description: 仅 GET /channels/{handle} 返回，公开可见的长视频数（频道主含未发布）
+        audioCount:
+          type: integer
+          format: int64
+          description: 公开可见的纯音频数（频道主含私藏）
         shortCount:
           type: integer
           format: int64

@@ -116,7 +116,7 @@ func TestPhase1Acceptance(t *testing.T) {
 	if ch.StatusCode != 200 || ch.int("subscriberCount") != 1 || !ch.bool("subscribed") {
 		t.Fatalf("channel after sub: %d %s", ch.StatusCode, ch.body)
 	}
-	if _, ok := ch.m["videoCount"]; !ok || ch.m["shortCount"] == nil || ch.m["liveCount"] == nil || ch.m["postCount"] == nil {
+	if _, ok := ch.m["videoCount"]; !ok || ch.m["audioCount"] == nil || ch.m["shortCount"] == nil || ch.m["liveCount"] == nil || ch.m["postCount"] == nil {
 		t.Fatalf("channel missing counts: %s", ch.body)
 	}
 
