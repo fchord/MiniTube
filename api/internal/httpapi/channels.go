@@ -97,6 +97,7 @@ func (s *Server) channelPageJSON(r *http.Request, ch store.Channel, sub *bool) (
 		return j, err
 	}
 	j.VideoCount = &counts.Videos
+	j.AudioCount = &counts.Audios
 	j.ShortCount = &counts.Shorts
 	j.LiveCount = &counts.Lives
 	j.PostCount = &counts.Posts

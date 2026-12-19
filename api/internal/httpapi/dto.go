@@ -38,6 +38,7 @@ type channelJSON struct {
 	IsDefault       bool     `json:"isDefault"`
 	SubscriberCount int64    `json:"subscriberCount"`
 	VideoCount      *int64   `json:"videoCount,omitempty"`
+	AudioCount      *int64   `json:"audioCount,omitempty"`
 	ShortCount      *int64   `json:"shortCount,omitempty"`
 	LiveCount       *int64   `json:"liveCount,omitempty"`
 	PostCount       *int64   `json:"postCount,omitempty"`
