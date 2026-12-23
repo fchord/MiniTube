@@ -22,7 +22,7 @@ func TestShortsPlaybackPage(t *testing.T) {
 		"bigplay",
 		"hud-audio",
 		"scrub-play",
-		"#3ea6ff",
+		"#FFD700",
 		"pointer: coarse",
 		"togglePlayback",
 		"flashMuteHud",

@@ -12,13 +12,13 @@
   <script src="/static/ts-fmp4.js"></script>
   <script src="/static/player.js"></script>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-    header { padding: 12px 16px; background: #1a1a1a; }
-    header a { color: #8ab4ff; text-decoration: none; }
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--mt-bg); color: var(--mt-fg); }
+    header { padding: 12px 16px; background: var(--mt-surface); }
+    header a { color: var(--mt-link); text-decoration: none; }
     main { max-width: 960px; margin: 0 auto; padding: 16px; }
     h1 { font-size: 1.25rem; font-weight: 600; }
-    .meta { color: #aaa; font-size: .9rem; }
+    .meta { color: var(--mt-muted); font-size: .9rem; }
     .err { color: #f88; }
     @media (max-width: 640px) {
       main { max-width: none; padding: 0 0 16px; }
@@ -28,7 +28,7 @@
   </style>
 </head>
 <body>
-  <header><a href="/">MiniTube</a> · <a href="/live">直播</a> · <a href="/shorts">短视频</a> · <a href="/compose">发帖</a> · <a href="/feed">时间线</a></header>
+  <header><a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a></header>
   <main>
     <div id="player"></div>
     <h1 id="title">加载中…</h1>
