@@ -72,6 +72,7 @@
       background: rgba(0,0,0,.65); color: #eee; font-size: .7rem;
       padding: 2px 6px; border-radius: 4px;
     }
+    .thumb-kind.res { color: var(--mt-gold); font-weight: 600; }
     .media-card .thumb-link {
       position: absolute;
       inset: 0;
@@ -444,6 +445,15 @@
       if (month < 12) return month + "个月前";
       return Math.round(day / 365) + "年前";
     }
+    function thumbKindBadge(kind, width, height) {
+      if (kind === "audio") return `<span class="thumb-kind">音频</span>`;
+      const w = Number(width), h = Number(height);
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return "";
+      const p = Math.min(w, h);
+      if (p >= 2160) return `<span class="thumb-kind res">4K</span>`;
+      if (p >= 1080) return `<span class="thumb-kind res">HD</span>`;
+      return "";
+    }
     function viewMeta(views, when, sizeLabel) {
       const ago = timeAgo(when);
       let s = (views == null ? 0 : views) + "次观看";
@@ -471,10 +481,10 @@
       } else if (!MANAGE && vis === "private") {
         extras += `<span class="vis-private" title="私藏" aria-label="私藏">${EYE_CLOSED}</span>`;
       }
-      if (kind === "audio") extras += `<span class="thumb-kind">音频</span>`;
+      extras += thumbKindBadge(kind, opts.width, opts.height);
       if (opts.liveStart) {
         extras += `<span class="thumb-dur" data-live-start="${esc(opts.liveStart)}">${esc(fmtHMS(Date.now() - new Date(opts.liveStart).getTime()))}</span>`;
-      } else if (opts.durationMs != null && Number.isFinite(Number(opts.durationMs))) {
+      } else if (opts.durationMs != null && Number.isFinite(Number(opts.durationMs)) && Number(opts.durationMs) > 0) {
         extras += `<span class="thumb-dur">${esc(fmtHMS(Number(opts.durationMs)))}</span>`;
       }
       return `<div class="${cls}"><span class="thumb-wrap"><a class="thumb-link" href="${esc(href)}">${thumb}</a>${extras}</span><a class="media-title" href="${esc(href)}" title="${esc(title)}">${esc(title)}</a><span class="media-sub">${esc(viewMeta(views, when, opts.sizeLabel))}</span></div>`;
@@ -489,7 +499,7 @@
         v.viewCount,
         v.publishedAt || v.createdAt,
         v.visibility,
-        Object.assign({ id: v.id, type: "video", durationMs: v.durationMs, sizeLabel: v.sizeLabel }, extra)
+        Object.assign({ id: v.id, type: "video", durationMs: v.durationMs, sizeLabel: v.sizeLabel, width: v.width, height: v.height }, extra)
       )).join("");
     }
     function liveCards(items, extra) {

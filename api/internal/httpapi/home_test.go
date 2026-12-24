@@ -43,7 +43,7 @@ func TestHomeRecommendFeed(t *testing.T) {
 	privID := markReady("long", "home-private", "private")
 
 	page := do(t, h.ts, http.MethodGet, "/", "", nil)
-	if page.StatusCode != 200 || !strings.Contains(page.body, "/v1/feed/home") || !strings.Contains(page.body, `id="recLongTop"`) || !strings.Contains(page.body, `class="ch-section is-empty"`) || !strings.Contains(page.body, "media-face") || !strings.Contains(page.body, "repeat(4, minmax(0, 1fr))") || !strings.Contains(page.body, "minmax(200px, 1fr)") || !strings.Contains(page.body, "min-width: 641px") {
+	if page.StatusCode != 200 || !strings.Contains(page.body, "/v1/feed/home") || !strings.Contains(page.body, `id="recLongTop"`) || !strings.Contains(page.body, `class="ch-section is-empty"`) || !strings.Contains(page.body, "media-face") || !strings.Contains(page.body, "repeat(4, minmax(0, 1fr))") || !strings.Contains(page.body, "minmax(200px, 1fr)") || !strings.Contains(page.body, "min-width: 641px") || !strings.Contains(page.body, "thumb-kind res") || !strings.Contains(page.body, ">HD<") || !strings.Contains(page.body, ">4K<") {
 		t.Fatalf("home page recommend: %d", page.StatusCode)
 	}
 	if strings.Contains(page.body, "home-links") || strings.Contains(page.body, "订阅时间线") {
