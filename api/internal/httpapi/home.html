@@ -10,8 +10,134 @@
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--mt-bg); color: var(--mt-fg); }
     header { padding: 12px 16px; background: var(--mt-surface); }
     header a, main a { color: var(--mt-link); text-decoration: none; }
-    main { max-width: 720px; margin: 0 auto; padding: 16px; }
-    p { color: var(--mt-muted); line-height: 1.5; }
+    main { max-width: 1440px; margin: 0 auto; padding: 16px; }
+    .ch-section {
+      --ch-line-gap: 1.8rem;
+      margin-top: 2.4rem;
+      padding-top: var(--ch-line-gap);
+      border-top: 1px solid #3a3a3a;
+    }
+    .ch-section.is-empty { display: none; }
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      column-gap: 16px;
+      row-gap: 28px;
+      margin: 0;
+    }
+    .media-grid.shorts-grid {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+    .media-grid.is-empty { display: none; }
+    @media (min-width: 641px) {
+      .media-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .media-grid.shorts-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+    .media-card {
+      --mt-title-size: .875rem;
+      --mt-sub-size: .75rem;
+      --mt-meta-gap: 6px;
+      --mt-title-lead: calc((1.3 - 1) * var(--mt-title-size) / 2);
+      --mt-sub-lead: calc((1.3 - 1) * var(--mt-sub-size) / 2);
+      --mt-face: calc(var(--mt-title-size) * 1.3 + var(--mt-meta-gap) + var(--mt-sub-size) * 1.3);
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--mt-meta-gap) + var(--mt-title-lead) + var(--mt-sub-lead));
+      width: 100%;
+      min-width: 0;
+      text-decoration: none;
+      color: var(--mt-fg);
+    }
+    .media-meta {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+    }
+    .media-face {
+      flex: 0 0 var(--mt-face);
+      width: var(--mt-face);
+      height: var(--mt-face);
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #2a4a7a;
+      color: var(--mt-gold);
+      font-size: calc(var(--mt-face) * 0.3);
+      font-weight: 600;
+      overflow: hidden;
+      line-height: 1;
+      letter-spacing: 0;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .media-text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--mt-meta-gap);
+      min-width: 0;
+      flex: 1;
+    }
+    .media-card .thumb-wrap {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    .media-card.short .thumb-wrap { aspect-ratio: 9 / 16; }
+    .thumb-kind {
+      position: absolute; left: 6px; top: 6px; z-index: 2;
+      background: rgba(0,0,0,.65); color: #eee; font-size: .7rem;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .media-card .thumb-link {
+      position: absolute;
+      inset: 0;
+      display: block;
+    }
+    .media-card .thumb, .media-card .thumb-empty {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      border-radius: 6px;
+      display: block;
+    }
+    .thumb-dur {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      z-index: 2;
+      pointer-events: none;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .media-title {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+      font-size: .875rem;
+      line-height: 1.3;
+      text-decoration: none;
+      color: inherit;
+      font-weight: 400;
+    }
+    .media-sub {
+      font-size: .75rem;
+      line-height: 1.3;
+      color: var(--mt-muted);
+    }
+    .err { color: #f88; }
+    #sentinel { height: 1px; }
   </style>
 </head>
 <body>
@@ -19,14 +145,164 @@
     <a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a>
   </header>
   <main>
-    <h1>MiniTube</h1>
-    <p>
-      <a href="/live">直播</a> ·
-      <a href="/shorts">短视频</a> ·
-      <a href="/compose">发帖</a> ·
-      <a href="/feed">订阅时间线</a>
-    </p>
+    <div id="recLongTop" class="media-grid"></div>
+    <section class="ch-section is-empty" id="recShortsSec">
+      <div id="recShorts" class="media-grid shorts-grid"></div>
+    </section>
+    <section class="ch-section is-empty" id="recLongMoreSec">
+      <div id="recLongMore" class="media-grid"></div>
+    </section>
+    <div id="sentinel"></div>
+    <p class="err" id="err"></p>
   </main>
   <script src="/static/account.js"></script>
+  <script>
+    const API = location.origin;
+    const seen = new Set();
+    const errEl = document.getElementById("err");
+    const longTop = document.getElementById("recLongTop");
+    const shortsEl = document.getElementById("recShorts");
+    const longMore = document.getElementById("recLongMore");
+    const PC_LONG_COLS = 4;
+    const PC_SHORT_COLS = 6;
+    let loading = false;
+    let exhausted = false;
+    let topFilled = false;
+    function longTopNeed() { return isMobile() ? 4 : PC_LONG_COLS * 2; }
+    function shortNeed() { return isMobile() ? 4 : PC_SHORT_COLS; }
+    function longMoreNeed() { return isMobile() ? 4 : PC_LONG_COLS * 2; }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    }
+    function isHan(ch) {
+      const c = ch.codePointAt(0);
+      return (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x20000 && c <= 0x2CEAF);
+    }
+    function isLatinLetter(ch) {
+      return /^[A-Za-z\u00C0-\u024F]$/.test(ch);
+    }
+    function nameInitials(name) {
+      const chars = [...String(name || "").trim()].filter(c => !/\s/.test(c));
+      if (!chars.length) return "?";
+      if (isHan(chars[0])) return chars[0];
+      if (isLatinLetter(chars[0])) {
+        const letters = chars.filter(isLatinLetter);
+        if (letters.length >= 2) return (letters[0] + letters[1]).toUpperCase();
+        return letters[0].toUpperCase();
+      }
+      return chars[0];
+    }
+    function isMobile() {
+      return window.matchMedia("(max-width: 640px)").matches;
+    }
+    function fmtHMS(ms) {
+      if (!Number.isFinite(ms) || ms < 0) ms = 0;
+      const s = Math.floor(ms / 1000);
+      const h = Math.floor(s / 3600);
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+      const sec = String(s % 60).padStart(2, "0");
+      if (h < 1) return m + ":" + sec;
+      return String(h).padStart(2, "0") + ":" + m + ":" + sec;
+    }
+    function timeAgo(iso) {
+      if (!iso) return "";
+      const t = new Date(iso).getTime();
+      if (!Number.isFinite(t)) return "";
+      const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
+      if (sec < 60) return sec + "秒前";
+      const min = Math.round(sec / 60);
+      if (min < 60) return min + "分钟前";
+      const hour = Math.round(min / 60);
+      if (hour < 24) return hour + "小时前";
+      const day = Math.round(hour / 24);
+      if (day < 30) return day + "天前";
+      const month = Math.round(day / 30);
+      if (month < 12) return month + "个月前";
+      return Math.round(day / 365) + "年前";
+    }
+    function mediaCard(v) {
+      const kind = v.kind || "long";
+      const href = kind === "short" ? "/shorts/" + v.id : "/watch/" + v.id;
+      const cls = kind === "short" ? "media-card short" : (kind === "audio" ? "media-card audio" : "media-card");
+      const thumb = v.thumbnailUrl
+        ? `<img class="thumb" src="${esc(v.thumbnailUrl)}" alt="">`
+        : `<div class="thumb-empty"></div>`;
+      let extras = "";
+      if (kind === "audio") extras += `<span class="thumb-kind">音频</span>`;
+      if (v.durationMs != null && Number.isFinite(Number(v.durationMs)) && Number(v.durationMs) > 0) {
+        extras += `<span class="thumb-dur">${esc(fmtHMS(Number(v.durationMs)))}</span>`;
+      }
+      const ago = timeAgo(v.publishedAt || v.createdAt);
+      let sub = (v.viewCount == null ? 0 : v.viewCount) + "次观看";
+      if (ago) sub += " · " + ago;
+      const title = `<a class="media-title" href="${esc(href)}" title="${esc(v.title || "")}">${esc(v.title || "")}</a><span class="media-sub">${esc(sub)}</span>`;
+      let meta = title;
+      if (kind !== "short") {
+        const ch = v.channel || {};
+        const handle = String(ch.handle || "").trim();
+        const letter = esc(nameInitials(ch.name || ch.handle || ""));
+        const chHref = handle ? "/c/" + encodeURIComponent(handle) : href;
+        meta = `<div class="media-meta"><a class="media-face" href="${esc(chHref)}" aria-label="${esc(ch.name || ch.handle || "频道")}">${letter}</a><span class="media-text">${title}</span></div>`;
+      }
+      return `<div class="${cls}"><span class="thumb-wrap"><a class="thumb-link" href="${esc(href)}">${thumb}</a>${extras}</span>${meta}</div>`;
+    }
+    async function fetchKind(kind, n) {
+      if (n < 1) return [];
+      const exclude = encodeURIComponent([...seen].join(","));
+      const r = await fetch(API + "/v1/feed/home?kind=" + encodeURIComponent(kind) + "&limit=" + n + "&exclude=" + exclude);
+      if (!r.ok) throw new Error("加载失败 (" + r.status + ")");
+      const data = await r.json();
+      const items = [];
+      (data.items || []).forEach(v => {
+        if (!v || !v.id || seen.has(v.id)) return;
+        seen.add(v.id);
+        items.push(v);
+      });
+      return items;
+    }
+    function render(el, items) {
+      const wrap = el.closest(".ch-section") || el;
+      if (!items || !items.length) {
+        if (!el.children.length) wrap.classList.add("is-empty");
+        return;
+      }
+      wrap.classList.remove("is-empty");
+      el.classList.remove("is-empty");
+      el.insertAdjacentHTML("beforeend", items.map(mediaCard).join(""));
+    }
+    async function loadMoreLongs() {
+      if (!topFilled || loading || exhausted) return;
+      loading = true;
+      try {
+        const n = longMoreNeed();
+        const items = await fetchKind("long", n);
+        render(longMore, items);
+        if (items.length < n) exhausted = true;
+      } catch (e) {
+        errEl.textContent = e.message || String(e);
+        exhausted = true;
+      } finally {
+        loading = false;
+      }
+    }
+    async function boot() {
+      try {
+        const longN = longTopNeed();
+        const longs = await fetchKind("long", longN);
+        render(longTop, longs);
+        topFilled = longs.length >= longN;
+        render(shortsEl, await fetchKind("short", shortNeed()));
+        if (topFilled) await loadMoreLongs();
+      } catch (e) {
+        errEl.textContent = e.message || String(e);
+      }
+    }
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) loadMoreLongs();
+    }, { rootMargin: "600px 0px" });
+    io.observe(document.getElementById("sentinel"));
+    boot();
+  </script>
 </body>
 </html>

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -186,19 +187,31 @@ func (p *Postgres) ListChannelVideos(ctx context.Context, channelID uuid.UUID, k
 }
 
 func (p *Postgres) ListRandomFeedShorts(ctx context.Context, exclude []string, limit int) ([]Video, error) {
+	return p.ListRandomPublicVideos(ctx, []string{"short"}, exclude, limit)
+}
+
+func (p *Postgres) ListRandomPublicVideos(ctx context.Context, kinds, exclude []string, limit int) ([]Video, error) {
+	if limit < 1 {
+		return []Video{}, nil
+	}
+	if len(kinds) == 0 {
+		kinds = []string{"long", "audio"}
+	}
 	q := videoSelect + `
 		JOIN channels c ON c.id = v.channel_id
-		WHERE v.kind = 'short' AND v.status = 'ready'
+		WHERE v.status = 'ready'
 		  AND v.visibility = 'public'
-		  AND c.visibility = 'public'`
-	args := []any{}
+		  AND c.visibility = 'public'
+		  AND v.kind = ANY($1)`
+	args := []any{kinds}
+	n := 2
 	if len(exclude) > 0 {
-		q += ` AND v.id <> ALL($1) ORDER BY random() LIMIT $2`
-		args = append(args, exclude, limit)
-	} else {
-		q += ` ORDER BY random() LIMIT $1`
-		args = append(args, limit)
+		q += ` AND v.id <> ALL($` + strconv.Itoa(n) + `)`
+		args = append(args, exclude)
+		n++
 	}
+	q += ` ORDER BY random() LIMIT $` + strconv.Itoa(n)
+	args = append(args, limit)
 	rows, err := p.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err

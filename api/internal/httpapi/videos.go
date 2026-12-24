@@ -583,6 +583,32 @@ func (s *Server) shortsHwtestPage(w http.ResponseWriter, r *http.Request) {
 	s.servePage(w, "shorts-hwtest.html", "")
 }
 
+func (s *Server) feedHome(w http.ResponseWriter, r *http.Request) {
+	limit := parseLimit(r)
+	kind := r.URL.Query().Get("kind")
+	var kinds []string
+	switch kind {
+	case "short":
+		kinds = []string{"short"}
+	case "long", "audio", "":
+		kinds = []string{"long", "audio"}
+	default:
+		writeError(w, http.StatusBadRequest, "bad_request", "kind must be long or short")
+		return
+	}
+	exclude := parseVideoIDList(r.URL.Query().Get("exclude"), 500)
+	items, err := s.store.ListRandomPublicVideos(r.Context(), kinds, exclude, limit)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	next := any(nil)
+	if len(items) == limit {
+		next = "more"
+	}
+	s.writeShortsFeed(w, r, items, next)
+}
+
 func (s *Server) feedShorts(w http.ResponseWriter, r *http.Request) {
 	limit := parseLimit(r)
 	if r.URL.Query().Get("random") == "1" {

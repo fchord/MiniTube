@@ -922,6 +922,33 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /feed/home:
+    get:
+      tags: [Videos]
+      summary: 首页推荐（公开长视频/音频或短视频随机）
+      operationId: getHomeFeed
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: kind
+          in: query
+          description: long（含音频）或 short。默认 long。
+          schema:
+            type: string
+            enum: [long, short]
+        - name: exclude
+          in: query
+          description: 逗号分隔的视频 id，排除已展示条目
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 推荐列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoList"
+
   /feed/shorts:
     get:
       tags: [Videos]
