@@ -16,6 +16,7 @@
     button { background: #3b6; color: #111; border: 0; padding: 10px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .err { color: #f88; }
     .meta { color: var(--mt-muted); font-size: .9rem; }
+    .hint { color: var(--mt-muted); font-size: .8rem; font-weight: 400; }
   </style>
 </head>
 <body>
@@ -23,7 +24,8 @@
   <main>
     <h1>登录</h1>
     <form id="form">
-      <label>用户名或邮箱
+      <label>用户名
+        <span class="hint">请用注册时的用户名，不能用邮箱登录</span>
         <input id="ident" name="identifier" autocomplete="username" required/>
       </label>
       <label>密码

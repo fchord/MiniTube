@@ -5,6 +5,8 @@
 -- 指向视频的 target_id 同步为 text。见 api/internal/db/014.sql。
 -- 015 playback_client_reports：播放页上报 OS/浏览器/硬解能力。见 api/internal/db/015.sql。
 -- 016 video_renditions 唯一键改为 (video_id, height, codec)，允许同高度 AVC+HEVC。见 api/internal/db/016.sql。
+-- 018 users.email 去掉 UNIQUE，同一邮箱可多个账号。见 api/internal/db/018.sql。
+-- 019 users.username 长度改为 2–32。见 api/internal/db/019.sql。
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS citext;

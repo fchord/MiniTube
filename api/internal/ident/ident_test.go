@@ -30,11 +30,42 @@ func TestNormalizeUsername(t *testing.T) {
 	if err != nil || ok != "Alice_1" {
 		t.Fatalf("got %q %v", ok, err)
 	}
-	if _, err := NormalizeUsername("ab"); err == nil {
-		t.Fatal("expected error")
+	if _, err := NormalizeUsername("你"); err == nil {
+		t.Fatal("1-rune username should fail")
 	}
-	if _, err := NormalizeUsername("1abc"); err == nil {
-		t.Fatal("expected error")
+	if got, err := NormalizeUsername("张三"); err != nil || got != "张三" {
+		t.Fatalf("2-rune chinese: %q %v", got, err)
+	}
+	if got, err := NormalizeUsername("1abc"); err != nil || got != "1abc" {
+		t.Fatalf("digit start: %q %v", got, err)
+	}
+	if got, err := NormalizeUsername("hello-world"); err != nil || got != "hello-world" {
+		t.Fatalf("hyphen: %q %v", got, err)
+	}
+	if _, err := NormalizeUsername("admin"); err == nil {
+		t.Fatal("reserved admin")
+	}
+	if _, err := NormalizeUsername("Login"); err == nil {
+		t.Fatal("reserved login")
+	}
+	if _, err := NormalizeUsername("测 试"); err == nil {
+		t.Fatal("space in username should fail")
+	}
+	if _, err := NormalizeUsername("a@b"); err == nil {
+		t.Fatal("@ should fail")
+	}
+	if _, err := NormalizeUsername("😀三"); err == nil {
+		t.Fatal("emoji username should fail")
+	}
+	zh, err := NormalizeUsername("测试用户甲")
+	if err != nil || zh != "测试用户甲" {
+		t.Fatalf("chinese username: %q %v", zh, err)
+	}
+	if h := HandleFromUsername("hello-world"); h != "hello_world" {
+		t.Fatalf("handle from hyphen: %q", h)
+	}
+	if h := HandleFromUsername("测试用户甲"); len(h) < 3 {
+		t.Fatalf("handle from chinese: %q", h)
 	}
 }
 

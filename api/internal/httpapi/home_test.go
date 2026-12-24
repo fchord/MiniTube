@@ -50,24 +50,20 @@ func TestHomeRecommendFeed(t *testing.T) {
 		t.Fatalf("home still has nav links")
 	}
 
-	longs := do(t, h.ts, http.MethodGet, "/v1/feed/home?kind=long&limit=20", "", nil)
-	if longs.StatusCode != 200 {
-		t.Fatalf("home long: %d %s", longs.StatusCode, longs.body)
-	}
-	longBody := longs.body
+	longBody := drainHomeFeed(t, h, "long")
 	if !strings.Contains(longBody, longID) || !strings.Contains(longBody, audioID) {
-		t.Fatalf("expected public long+audio in home feed: %s", longBody)
+		t.Fatalf("expected public long+audio in home feed")
 	}
 	if strings.Contains(longBody, shortID) {
-		t.Fatalf("short leaked into long feed: %s", longBody)
+		t.Fatalf("short leaked into long feed")
 	}
 	if strings.Contains(longBody, privID) {
-		t.Fatalf("private video in home feed: %s", longBody)
+		t.Fatalf("private video in home feed")
 	}
 
-	shorts := do(t, h.ts, http.MethodGet, "/v1/feed/home?kind=short&limit=20", "", nil)
-	if shorts.StatusCode != 200 || !strings.Contains(shorts.body, shortID) || strings.Contains(shorts.body, longID) {
-		t.Fatalf("home short: %d %s", shorts.StatusCode, shorts.body)
+	shortBody := drainHomeFeed(t, h, "short")
+	if !strings.Contains(shortBody, shortID) || strings.Contains(shortBody, longID) {
+		t.Fatalf("home short missing or leaked long")
 	}
 
 	excl := do(t, h.ts, http.MethodGet, "/v1/feed/home?kind=long&limit=20&exclude="+longID, "", nil)
@@ -79,4 +75,41 @@ func TestHomeRecommendFeed(t *testing.T) {
 	if bad.StatusCode != 400 {
 		t.Fatalf("bad kind: %d %s", bad.StatusCode, bad.body)
 	}
+}
+
+func drainHomeFeed(t *testing.T, h harness, kind string) string {
+	t.Helper()
+	var b strings.Builder
+	exclude := ""
+	for i := 0; i < 40; i++ {
+		q := "/v1/feed/home?kind=" + kind + "&limit=50"
+		if exclude != "" {
+			q += "&exclude=" + exclude
+		}
+		res := do(t, h.ts, http.MethodGet, q, "", nil)
+		if res.StatusCode != 200 {
+			t.Fatalf("home %s: %d %s", kind, res.StatusCode, res.body)
+		}
+		b.WriteString(res.body)
+		items := res.slice("items")
+		if len(items) == 0 {
+			break
+		}
+		ids := make([]string, 0, len(items))
+		if exclude != "" {
+			ids = append(ids, exclude)
+		}
+		for _, it := range items {
+			m, _ := it.(map[string]any)
+			id, _ := m["id"].(string)
+			if id != "" {
+				ids = append(ids, id)
+			}
+		}
+		exclude = strings.Join(ids, ",")
+		if len(items) < 50 {
+			break
+		}
+	}
+	return b.String()
 }

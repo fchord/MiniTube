@@ -212,7 +212,31 @@ func (p *Postgres) GetUserByUsername(ctx context.Context, username string) (User
 }
 
 func (p *Postgres) GetUserByIdentifier(ctx context.Context, identifier string) (User, error) {
-	return scanUser(p.pool.QueryRow(ctx, userSelect+" WHERE username = $1 OR email = $1", identifier))
+	users, err := p.ListUsersByIdentifier(ctx, identifier)
+	if err != nil {
+		return User{}, err
+	}
+	if len(users) == 0 {
+		return User{}, ErrNotFound
+	}
+	return users[0], nil
+}
+
+func (p *Postgres) ListUsersByIdentifier(ctx context.Context, identifier string) ([]User, error) {
+	rows, err := p.pool.Query(ctx, userSelect+" WHERE username = $1 OR email = $1 ORDER BY created_at, id", identifier)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 const userSelect = `

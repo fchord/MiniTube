@@ -37,7 +37,7 @@ paths:
     post:
       tags: [Auth]
       security: []
-      summary: 用户名 + 邮箱注册，并创建默认频道与「稍后再看」
+      summary: 用户名 + 邮箱注册，并创建默认频道与「稍后再看」。用户名可为中文；同一邮箱可注册多个账号。
       operationId: register
       requestBody:
         required: true
@@ -59,7 +59,7 @@ paths:
     post:
       tags: [Auth]
       security: []
-      summary: 用户名或邮箱 + 密码登录
+      summary: 仅用户名 + 密码登录。邮箱不用于登录，只用于验证和将来按「用户名+邮箱」找回密码。
       operationId: login
       requestBody:
         required: true
@@ -1284,13 +1284,20 @@ components:
           type: string
           minLength: 3
           maxLength: 32
+          description: 2–32 字，字母/汉字/数字/下划线/连字符；禁止 Emoji；不可用保留名
         email:
           type: string
           format: email
+          description: 不要求唯一，同一邮箱可对应多个用户
         password:
           type: string
           minLength: 8
           maxLength: 128
+        passwordConfirm:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: 若提供则必须与 password 相同
         nickname:
           type: string
           maxLength: 64
@@ -1301,7 +1308,7 @@ components:
       properties:
         identifier:
           type: string
-          description: 用户名或邮箱
+          description: 用户名（不能用邮箱）
         password:
           type: string
 
