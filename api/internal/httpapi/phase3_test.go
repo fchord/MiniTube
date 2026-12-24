@@ -111,7 +111,7 @@ func TestPhase3Posts(t *testing.T) {
 		t.Fatalf("post page: %d", pPage.StatusCode)
 	}
 	home := do(t, h.ts, http.MethodGet, "/", "", nil)
-	if home.StatusCode != 200 || !strings.Contains(home.body, "/compose") {
+	if home.StatusCode != 200 || !strings.Contains(home.body, "/v1/feed/home") {
 		t.Fatalf("home: %d", home.StatusCode)
 	}
 	if do(t, h.ts, http.MethodGet, "/compose", "", nil).StatusCode != 200 {

@@ -186,6 +186,7 @@ func New(cfg config.Config, st *store.Postgres, jwt *auth.JWT, mail mailer.Sende
 		r.With(s.optionalAuth).Get("/channels/{handle}/posts", s.listChannelPosts)
 		r.With(s.requireAuth).Get("/feed/posts", s.feedPosts)
 
+		r.With(s.optionalAuth).Get("/feed/home", s.feedHome)
 		r.With(s.optionalAuth).Get("/feed/shorts", s.feedShorts)
 
 		r.With(s.requireAuth).Post("/live", s.createLive)
