@@ -177,7 +177,9 @@
   pointer-events: none;
 }
 .mt-progress-buf { background: rgba(255, 255, 255, .38); }
-.mt-progress-play { background: #3ea6ff; }
+.mt-progress-play { background: #FFD700; }
+.mt-progress:hover .mt-progress-play,
+.mt-progress:focus-within .mt-progress-play { background: #FFFF00; }
 .mt-progress input[type="range"] {
   position: absolute;
   inset: 0;
@@ -232,8 +234,12 @@
 }
 .mt-vol input[type="range"] {
   width: 72px;
-  accent-color: #3ea6ff;
+  accent-color: #FFD700;
   cursor: pointer;
+}
+.mt-vol:hover input[type="range"],
+.mt-vol:focus-within input[type="range"] {
+  accent-color: #FFFF00;
 }
 .mt-speed-wrap,
 .mt-more-wrap {
@@ -291,16 +297,20 @@
 .mt-speed-menu button {
   padding-left: 14px;
 }
-.mt-menu button:hover { background: #2a2a2a; }
-.mt-menu button.is-on { color: #8ab4ff; }
+.mt-menu button:hover:not(.mt-toggle) { background: #2a2a2a; }
+.mt-menu button.is-on { color: #FFD700; }
 .mt-menu button:disabled {
   color: #666;
   cursor: not-allowed;
 }
 .mt-menu button.mt-toggle {
-  width: 36px;
-  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 22px;
   padding: 0;
+  line-height: 0;
+  overflow: hidden;
 }
 .mt-menu-row {
   display: flex;
@@ -313,29 +323,49 @@
 }
 .mt-toggle {
   appearance: none;
-  width: 36px;
-  height: 20px;
-  border: 0;
-  border-radius: 10px;
-  background: #555;
+  box-sizing: border-box;
+  width: 40px;
+  height: 22px;
+  border: 2px solid #FFD700;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .22);
   position: relative;
   cursor: pointer;
   flex: 0 0 auto;
   padding: 0;
+  line-height: 0;
+  overflow: hidden;
 }
-.mt-toggle.is-on { background: #3b6; }
+.mt-toggle:hover {
+  border-color: #FFFF00;
+  background: rgba(255, 255, 255, .3);
+}
+.mt-toggle.is-on {
+  background: #FFD700;
+  border-color: #FFD700;
+}
+.mt-toggle.is-on:hover {
+  background: #FFFF00;
+  border-color: #FFFF00;
+}
 .mt-toggle::after {
   content: "";
   position: absolute;
-  top: 2px;
+  top: 50%;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #fff;
-  transition: left .15s;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2);
+  transform: translateY(-50%);
+  transition: left .15s, transform .15s;
+  pointer-events: none;
 }
-.mt-toggle.is-on::after { left: 18px; }
+.mt-toggle.is-on::after {
+  left: calc(100% - 2px);
+  transform: translate(-100%, -50%);
+}
 .mt-error {
   position: absolute;
   left: 12px;

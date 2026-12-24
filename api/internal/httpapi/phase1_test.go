@@ -249,6 +249,20 @@ func TestPhase1Acceptance(t *testing.T) {
 	if home.StatusCode != 200 || !strings.Contains(home.body, "/static/account.js?v=") || !strings.Contains(home.body, "/static/token.js?v=") {
 		t.Fatalf("home account: %d", home.StatusCode)
 	}
+	if !strings.Contains(home.body, `/static/logo-wordmark.png?v=`) || !strings.Contains(home.body, `class="mt-logo"`) {
+		t.Fatalf("home logo missing: %s", home.body[:min(400, len(home.body))])
+	}
+	hdrEnd := strings.Index(home.body, "</header>")
+	if hdrEnd < 0 || strings.Contains(home.body[:hdrEnd], "直播") || strings.Contains(home.body, "点播 + 直播为主") {
+		t.Fatalf("home still has removed chrome copy")
+	}
+	logo := do(t, h.ts, http.MethodGet, "/static/logo-wordmark.png", "", nil)
+	if logo.StatusCode != 200 || !strings.HasPrefix(logo.body, "\x89PNG") {
+		t.Fatalf("logo png: %d", logo.StatusCode)
+	}
+	if m := do(t, h.ts, http.MethodGet, "/static/logo-m.png", "", nil); m.StatusCode != 200 || !strings.HasPrefix(m.body, "\x89PNG") {
+		t.Fatalf("logo-m png: %d", m.StatusCode)
+	}
 	tokjs := do(t, h.ts, http.MethodGet, "/static/token.js", "", nil)
 	if tokjs.StatusCode != 200 || !strings.Contains(tokjs.body, "localStorage") || !strings.Contains(tokjs.body, "mt.accessToken") {
 		t.Fatalf("token js: %d", tokjs.StatusCode)

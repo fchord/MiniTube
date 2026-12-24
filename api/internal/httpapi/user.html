@@ -7,19 +7,19 @@
   <link rel="stylesheet" href="/static/post-media.css"/>
   <link rel="stylesheet" href="/static/account.css"/>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-    header { padding: 12px 16px; background: #1a1a1a; }
-    header a { color: #8ab4ff; text-decoration: none; }
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--mt-bg); color: var(--mt-fg); }
+    header { padding: 12px 16px; background: var(--mt-surface); }
+    header a { color: var(--mt-link); text-decoration: none; }
     main { max-width: 720px; margin: 0 auto; padding: 16px; }
-    .card { background: #1a1a1a; padding: 12px 16px; margin: 12px 0; border-radius: 8px; }
-    .meta { color: #aaa; font-size: .85rem; }
+    .card { background: var(--mt-surface); padding: 12px 16px; margin: 12px 0; border-radius: 8px; }
+    .meta { color: var(--mt-muted); font-size: .85rem; }
     .err { color: #f88; }
     h1 { font-size: 1.3rem; }
   </style>
 </head>
 <body>
-  <header><a href="/">MiniTube</a> · <a href="/live">直播</a> · <a href="/shorts">短视频</a> · <a href="/compose">发帖</a> · <a href="/feed">时间线</a></header>
+  <header><a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a></header>
   <main>
     <h1 id="title">加载中…</h1>
     <p class="meta" id="meta"></p>

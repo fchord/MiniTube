@@ -6,21 +6,21 @@
   <title>发帖 · MiniTube</title>
   <link rel="stylesheet" href="/static/account.css"/>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-    header { padding: 12px 16px; background: #1a1a1a; }
-    header a { color: #8ab4ff; text-decoration: none; }
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--mt-bg); color: var(--mt-fg); }
+    header { padding: 12px 16px; background: var(--mt-surface); }
+    header a { color: var(--mt-link); text-decoration: none; }
     main { max-width: 720px; margin: 0 auto; padding: 16px; }
     label, input, textarea, select, button { display: block; width: 100%; margin: 8px 0; box-sizing: border-box; }
     textarea { min-height: 120px; }
-    input, textarea, select { background: #1a1a1a; color: #eee; border: 1px solid #333; padding: 8px; border-radius: 6px; }
+    input, textarea, select { background: var(--mt-surface); color: var(--mt-fg); border: 1px solid var(--mt-border); padding: 8px; border-radius: 6px; }
     button { background: #3b6; color: #111; border: 0; padding: 10px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .err { color: #f88; }
-    .meta { color: #aaa; font-size: .9rem; }
+    .meta { color: var(--mt-muted); font-size: .9rem; }
   </style>
 </head>
 <body>
-  <header><a href="/">MiniTube</a> · <a href="/live">直播</a> · <a href="/shorts">短视频</a> · <a href="/compose">发帖</a> · <a href="/feed">时间线</a></header>
+  <header><a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a></header>
   <main>
     <h1>发帖</h1>
     <p class="meta" id="who">先登录（需已验证邮箱）</p>

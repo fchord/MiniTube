@@ -9,13 +9,13 @@
   <script src="/static/media-edge.js"></script>
   <script src="/static/client-cap.js"></script>
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: light dark; }
     html, body {
-      margin: 0; min-height: 100%; background: #111; color: #eee;
+      margin: 0; min-height: 100%; background: var(--mt-bg); color: var(--mt-fg);
       font-family: system-ui, sans-serif;
     }
     header { padding: 12px 16px; }
-    header a { color: #8ab4ff; text-decoration: none; margin-right: 10px; }
+    header a { color: var(--mt-link); text-decoration: none; margin-right: 10px; }
     h1 { font-size: 1.05rem; font-weight: 600; margin: 0 0 8px; }
     .grid {
       display: grid;
@@ -56,7 +56,7 @@
     .cap {
       margin: 6px 0 0;
       font-size: .82rem;
-      color: #ccc;
+      color: var(--mt-muted);
       line-height: 1.35;
       min-height: 2.6em;
     }
@@ -79,7 +79,7 @@
 </head>
 <body>
   <header>
-    <a href="/">MiniTube</a>
+    <a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a>
     <a href="/shorts">短视频</a>
     <h1>硬解路数测试 · demo1 · 1080p · 间隔 3 秒起播</h1>
   </header>

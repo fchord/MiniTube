@@ -20,7 +20,7 @@ import (
 	"minitube/api/internal/transcode"
 )
 
-//go:embed watch.html user.html channel.html post.html home.html compose.html feed.html shorts.html shorts-hwtest.html live.html lives.html login.html register.html settings.html admin.html admin-setup.html account.css account.js token.js media-edge.js post-media.css post-media.js publish.html player.css player.js ts-fmp4.js shorts-engine.js shorts-hwtest.js shorts-worker.js shorts-decode-worker.js shorts-worklet.js client-cap.js
+//go:embed watch.html user.html channel.html post.html home.html compose.html feed.html shorts.html shorts-hwtest.html live.html lives.html login.html register.html settings.html admin.html admin-setup.html account.css account.js token.js media-edge.js post-media.css post-media.js publish.html player.css player.js ts-fmp4.js shorts-engine.js shorts-hwtest.js shorts-worker.js shorts-decode-worker.js shorts-worklet.js client-cap.js logo-wordmark.png logo-wordmark-on-white.png logo-m.png logo-m-on-white.png
 var watchHTML embed.FS
 
 type createVideoReq struct {

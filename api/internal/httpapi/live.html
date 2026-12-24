@@ -11,10 +11,10 @@
   <script src="/static/media-edge.js"></script>
   <script src="/static/player.js"></script>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-    header { padding: 12px 16px; background: #1a1a1a; }
-    header a { color: #8ab4ff; text-decoration: none; }
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--mt-bg); color: var(--mt-fg); }
+    header { padding: 12px 16px; background: var(--mt-surface); }
+    header a { color: var(--mt-link); text-decoration: none; }
     main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
     @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
     @media (max-width: 640px) {
@@ -25,19 +25,19 @@
       .chat { margin: 0 16px; }
     }
     h1 { font-size: 1.2rem; }
-    .meta { color: #aaa; font-size: .9rem; }
+    .meta { color: var(--mt-muted); font-size: .9rem; }
     .err { color: #f88; }
-    .chat { background: #1a1a1a; border-radius: 8px; display: flex; flex-direction: column; height: 70vh; min-height: 280px; }
+    .chat { background: var(--mt-surface); border-radius: 8px; display: flex; flex-direction: column; height: 70vh; min-height: 280px; }
     .msgs { flex: 1; overflow-y: auto; padding: 8px 12px; }
     .msg { margin: 6px 0; }
-    .msg .u { color: #8ab4ff; font-size: .8rem; }
+    .msg .u { color: var(--mt-link); font-size: .8rem; }
     form { display: flex; gap: 8px; padding: 8px; }
-    form input { flex: 1; background: #111; color: #eee; border: 1px solid #333; padding: 8px; border-radius: 6px; }
+    form input { flex: 1; background: var(--mt-bg); color: var(--mt-fg); border: 1px solid var(--mt-border); padding: 8px; border-radius: 6px; }
     form button, #likeBtn { background: #3b6; color: #111; border: 0; padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; }
   </style>
 </head>
 <body>
-  <header><a href="/">MiniTube</a> · <a href="/live">直播</a> · <a href="/shorts">短视频</a> · <a href="/compose">发帖</a> · <a href="/feed">时间线</a></header>
+  <header><a class="mt-brand" href="/" aria-label="MiniTube"><img class="mt-logo" src="/static/logo-wordmark.png" alt="MiniTube"/></a></header>
   <main>
     <section>
       <div id="player"></div>
