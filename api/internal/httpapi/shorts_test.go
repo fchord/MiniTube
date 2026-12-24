@@ -106,6 +106,9 @@ func TestShortsPlaybackPage(t *testing.T) {
 	if !strings.Contains(chBody, "object-fit: contain") || !strings.Contains(chBody, "个音频") {
 		t.Fatal("channel thumbs should letterbox covers and show audio counts")
 	}
+	if !strings.Contains(chBody, "thumb-kind res") || !strings.Contains(chBody, ">HD<") || !strings.Contains(chBody, ">4K<") || !strings.Contains(chBody, "p >= 2160") || !strings.Contains(chBody, "p >= 1080") {
+		t.Fatal("channel thumbs should badge HD and 4K")
+	}
 	for _, name := range []string{"shorts-engine.js", "shorts-worklet.js", "shorts-worker.js", "shorts-decode-worker.js", "client-cap.js"} {
 		if _, err := watchHTML.ReadFile(name); err != nil {
 			t.Fatalf("missing %s: %v", name, err)

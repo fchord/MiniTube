@@ -91,6 +91,7 @@
       background: rgba(0,0,0,.65); color: #eee; font-size: .7rem;
       padding: 2px 6px; border-radius: 4px;
     }
+    .thumb-kind.res { color: var(--mt-gold); font-weight: 600; }
     .media-card .thumb-link {
       position: absolute;
       inset: 0;
@@ -221,6 +222,15 @@
       if (month < 12) return month + "个月前";
       return Math.round(day / 365) + "年前";
     }
+    function thumbKindBadge(kind, width, height) {
+      if (kind === "audio") return `<span class="thumb-kind">音频</span>`;
+      const w = Number(width), h = Number(height);
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return "";
+      const p = Math.min(w, h);
+      if (p >= 2160) return `<span class="thumb-kind res">4K</span>`;
+      if (p >= 1080) return `<span class="thumb-kind res">HD</span>`;
+      return "";
+    }
     function mediaCard(v) {
       const kind = v.kind || "long";
       const href = kind === "short" ? "/shorts/" + v.id : "/watch/" + v.id;
@@ -229,7 +239,7 @@
         ? `<img class="thumb" src="${esc(v.thumbnailUrl)}" alt="">`
         : `<div class="thumb-empty"></div>`;
       let extras = "";
-      if (kind === "audio") extras += `<span class="thumb-kind">音频</span>`;
+      extras += thumbKindBadge(kind, v.width, v.height);
       if (v.durationMs != null && Number.isFinite(Number(v.durationMs)) && Number(v.durationMs) > 0) {
         extras += `<span class="thumb-dur">${esc(fmtHMS(Number(v.durationMs)))}</span>`;
       }
