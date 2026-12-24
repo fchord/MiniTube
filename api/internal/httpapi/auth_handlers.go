@@ -12,10 +12,11 @@ import (
 )
 
 type registerReq struct {
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Nickname string `json:"nickname"`
+	Username        string `json:"username"`
+	Email           string `json:"email"`
+	Password        string `json:"password"`
+	PasswordConfirm string `json:"passwordConfirm"`
+	Nickname        string `json:"nickname"`
 }
 
 type loginReq struct {
@@ -47,6 +48,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
+	if req.PasswordConfirm != "" && req.PasswordConfirm != req.Password {
+		writeError(w, http.StatusBadRequest, "bad_request", "两次密码不一致")
+		return
+	}
 	nickname, err := ident.NormalizeNickname(req.Nickname, username)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
@@ -67,11 +72,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	handle, err := ident.NormalizeHandle(username)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
-		return
-	}
+	handle := ident.HandleFromUsername(username)
 	taken, err := s.store.HandleTaken(r.Context(), handle)
 	if err != nil {
 		writeErr(w, err)
@@ -124,12 +125,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	id := strings.TrimSpace(req.Identifier)
 	if id == "" || req.Password == "" {
-		writeError(w, http.StatusUnauthorized, "unauthenticated", "invalid credentials")
+		writeError(w, http.StatusUnauthorized, "unauthenticated", "用户名或密码不正确")
 		return
 	}
-	u, err := s.store.GetUserByIdentifier(r.Context(), id)
+	u, err := s.store.GetUserByUsername(r.Context(), id)
 	if err != nil || u.Status != "active" || !auth.CheckPassword(u.PasswordHash, req.Password) {
-		writeError(w, http.StatusUnauthorized, "unauthenticated", "invalid credentials")
+		writeError(w, http.StatusUnauthorized, "unauthenticated", "用户名或密码不正确")
 		return
 	}
 	refresh, err := auth.RandomToken()
@@ -163,7 +164,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	sess, ok := currentSession(r)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthenticated", "unauthenticated")
+		writeError(w, http.StatusUnauthorized, "unauthenticated", "未登录")
 		return
 	}
 	if err := s.store.RevokeSession(r.Context(), sess.ID); err != nil {
@@ -180,13 +181,13 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Token) == "" {
-		writeError(w, http.StatusBadRequest, "bad_request", "token required")
+		writeError(w, http.StatusBadRequest, "bad_request", "请填写验证码")
 		return
 	}
 	err := s.store.VerifyEmail(r.Context(), auth.HashToken(req.Token), time.Now())
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, "bad_request", "invalid or expired token")
+			writeError(w, http.StatusBadRequest, "bad_request", "验证码无效或已过期")
 			return
 		}
 		writeErr(w, err)
@@ -197,15 +198,15 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 
 func writeConflictOr(w http.ResponseWriter, err error) {
 	if errors.Is(err, store.ErrConflict) {
-		msg := "already taken"
+		msg := "已被占用"
 		es := err.Error()
 		switch {
 		case strings.Contains(es, "username"):
-			msg = "username already taken"
+			msg = "用户名已被占用"
 		case strings.Contains(es, "email"):
-			msg = "email already taken"
+			msg = "邮箱已被占用"
 		case strings.Contains(es, "handle"):
-			msg = "handle already taken"
+			msg = "频道地址已被占用"
 		}
 		writeError(w, http.StatusConflict, "conflict", msg)
 		return

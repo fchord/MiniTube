@@ -35,7 +35,7 @@ func setup(t *testing.T) harness {
 	t.Setenv("SRS_HLS_DIR", t.TempDir())
 	t.Setenv("SRS_HOOK_SECRET", "dev-srs-hook")
 	cfg := config.FromEnv()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
 	pool, err := db.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -208,7 +208,7 @@ func TestPhase1Acceptance(t *testing.T) {
 	}
 
 	login := do(t, h.ts, http.MethodPost, "/v1/auth/login", "", map[string]string{
-		"identifier": aliceMail, "password": "password12",
+		"identifier": aliceUser, "password": "password12",
 	})
 	if login.StatusCode != 200 {
 		t.Fatalf("login: %d %s", login.StatusCode, login.body)
@@ -233,13 +233,13 @@ func TestPhase1Acceptance(t *testing.T) {
 		t.Fatalf("change password: %d %s", changed.StatusCode, changed.body)
 	}
 	oldLogin := do(t, h.ts, http.MethodPost, "/v1/auth/login", "", map[string]string{
-		"identifier": aliceMail, "password": "password12",
+		"identifier": aliceUser, "password": "password12",
 	})
 	if oldLogin.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("old password still works: %d %s", oldLogin.StatusCode, oldLogin.body)
 	}
 	newLogin := do(t, h.ts, http.MethodPost, "/v1/auth/login", "", map[string]string{
-		"identifier": aliceMail, "password": "password99",
+		"identifier": aliceUser, "password": "password99",
 	})
 	if newLogin.StatusCode != 200 {
 		t.Fatalf("new password login: %d %s", newLogin.StatusCode, newLogin.body)
@@ -280,7 +280,7 @@ func TestPhase1Acceptance(t *testing.T) {
 		t.Fatalf("login page: %d", loginPage.StatusCode)
 	}
 	regPage := do(t, h.ts, http.MethodGet, "/register", "", nil)
-	if regPage.StatusCode != 200 || !strings.Contains(regPage.body, "/v1/auth/register") {
+	if regPage.StatusCode != 200 || !strings.Contains(regPage.body, "/v1/auth/register") || !strings.Contains(regPage.body, "passwordConfirm") || !strings.Contains(regPage.body, "2–32") {
 		t.Fatalf("register page: %d", regPage.StatusCode)
 	}
 	settingsPage := do(t, h.ts, http.MethodGet, "/settings", "", nil)
