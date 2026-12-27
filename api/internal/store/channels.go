@@ -79,7 +79,8 @@ func (p *Postgres) ListChannelsByOwner(ctx context.Context, userID uuid.UUID) ([
 }
 
 const channelSelect = `
-	SELECT c.id, c.owner_user_id, u.username, c.name, c.handle, c.avatar_url, c.banner_url,
+	SELECT c.id, c.owner_user_id, u.username, c.name, c.handle,
+	       COALESCE(NULLIF(c.avatar_url, ''), u.avatar_url), c.banner_url,
 	       c.description, c.tags, c.visibility, c.is_default, c.subscriber_count, c.created_at, c.updated_at
 	FROM channels c
 	JOIN users u ON u.id = c.owner_user_id`

@@ -72,6 +72,7 @@
       text-decoration: none;
       font-family: inherit;
     }
+    .media-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .media-text {
       display: flex;
       flex-direction: column;
@@ -253,7 +254,10 @@
         const handle = String(ch.handle || "").trim();
         const letter = esc(nameInitials(ch.name || ch.handle || ""));
         const chHref = handle ? "/c/" + encodeURIComponent(handle) : href;
-        meta = `<div class="media-meta"><a class="media-face" href="${esc(chHref)}" aria-label="${esc(ch.name || ch.handle || "频道")}">${letter}</a><span class="media-text">${title}</span></div>`;
+        const face = ch.avatarUrl
+          ? `<img alt="" src="${esc(ch.avatarUrl)}">`
+          : letter;
+        meta = `<div class="media-meta"><a class="media-face" href="${esc(chHref)}" aria-label="${esc(ch.name || ch.handle || "频道")}">${face}</a><span class="media-text">${title}</span></div>`;
       }
       return `<div class="${cls}"><span class="thumb-wrap"><a class="thumb-link" href="${esc(href)}">${thumb}</a>${extras}</span>${meta}</div>`;
     }

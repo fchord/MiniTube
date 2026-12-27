@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"strings"
@@ -43,7 +44,7 @@ func TestHomeRecommendFeed(t *testing.T) {
 	privID := markReady("long", "home-private", "private")
 
 	page := do(t, h.ts, http.MethodGet, "/", "", nil)
-	if page.StatusCode != 200 || !strings.Contains(page.body, "/v1/feed/home") || !strings.Contains(page.body, `id="recLongTop"`) || !strings.Contains(page.body, `class="ch-section is-empty"`) || !strings.Contains(page.body, "media-face") || !strings.Contains(page.body, "repeat(4, minmax(0, 1fr))") || !strings.Contains(page.body, "minmax(200px, 1fr)") || !strings.Contains(page.body, "min-width: 641px") || !strings.Contains(page.body, "thumb-kind res") || !strings.Contains(page.body, ">HD<") || !strings.Contains(page.body, ">4K<") {
+	if page.StatusCode != 200 || !strings.Contains(page.body, "/v1/feed/home") || !strings.Contains(page.body, `id="recLongTop"`) || !strings.Contains(page.body, `class="ch-section is-empty"`) || !strings.Contains(page.body, "media-face") || !strings.Contains(page.body, "ch.avatarUrl") || !strings.Contains(page.body, `.media-face img`) || !strings.Contains(page.body, "repeat(4, minmax(0, 1fr))") || !strings.Contains(page.body, "minmax(200px, 1fr)") || !strings.Contains(page.body, "min-width: 641px") || !strings.Contains(page.body, "thumb-kind res") || !strings.Contains(page.body, ">HD<") || !strings.Contains(page.body, ">4K<") {
 		t.Fatalf("home page recommend: %d", page.StatusCode)
 	}
 	if strings.Contains(page.body, "home-links") || strings.Contains(page.body, "订阅时间线") {
@@ -74,6 +75,43 @@ func TestHomeRecommendFeed(t *testing.T) {
 	bad := do(t, h.ts, http.MethodGet, "/v1/feed/home?kind=live", "", nil)
 	if bad.StatusCode != 400 {
 		t.Fatalf("bad kind: %d %s", bad.StatusCode, bad.body)
+	}
+
+	session := do(t, h.ts, http.MethodPost, "/v1/me/avatar", alice.str("accessToken"), map[string]string{"mimeType": "image/png"})
+	if session.StatusCode != 200 || session.str("uploadUrl") == "" {
+		t.Fatalf("avatar session: %d %s", session.StatusCode, session.body)
+	}
+	upPath := session.str("uploadUrl")
+	if i := strings.Index(upPath, "/v1/uploads/"); i >= 0 {
+		upPath = upPath[i:]
+	}
+	put, err := http.NewRequest(http.MethodPut, h.ts.URL+upPath, bytes.NewReader([]byte{137, 80, 78, 71}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put.Header.Set("Content-Type", "image/png")
+	putRes, err := http.DefaultClient.Do(put)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putRes.Body.Close()
+	if putRes.StatusCode != http.StatusNoContent {
+		t.Fatalf("put avatar: %d", putRes.StatusCode)
+	}
+	if done := do(t, h.ts, http.MethodPost, "/v1/me/avatar", alice.str("accessToken"), map[string]any{"complete": true}); done.StatusCode != 200 {
+		t.Fatalf("complete avatar: %d %s", done.StatusCode, done.body)
+	}
+	me2 := do(t, h.ts, http.MethodGet, "/v1/me", alice.str("accessToken"), nil)
+	av := me2.str("avatarUrl")
+	if av == "" {
+		t.Fatalf("avatar url missing: %s", me2.body)
+	}
+	vid := do(t, h.ts, http.MethodGet, "/v1/videos/"+longID, "", nil)
+	if vid.StatusCode != 200 || !strings.Contains(vid.body, av) {
+		t.Fatalf("video channel should use owner avatar: %d %s", vid.StatusCode, vid.body)
+	}
+	if !strings.Contains(drainHomeFeed(t, h, "long"), av) {
+		t.Fatal("home feed should include channel avatar from owner")
 	}
 }
 
