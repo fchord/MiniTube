@@ -53,6 +53,7 @@ func (r ladderRung) DirName() string {
 }
 
 var avcLadder = []ladderRung{
+	{Family: familyAVC, Height: 1080, VideoK: 3000, AudioK: 256, Bandwidth: 3_256_000, Codec: "avc1"},
 	{Family: familyAVC, Height: 720, VideoK: 1000, AudioK: 128, Bandwidth: 1_128_000, Codec: "avc1"},
 	{Family: familyAVC, Height: 480, VideoK: 800, AudioK: 96, Bandwidth: 896_000, Codec: "avc1"},
 	{Family: familyAVC, Height: 360, VideoK: 600, AudioK: 48, Bandwidth: 648_000, Codec: "avc1"},
@@ -86,11 +87,18 @@ func hevcHLSCodec(height int) string {
 	return fmt.Sprintf("hvc1.1.6.L%d.B0", lvl)
 }
 
+func avcHLSCodec(height int) string {
+	if height >= 1080 {
+		return "avc1.4d402a"
+	}
+	return "avc1.4d401f"
+}
+
 func streamCODECS(r store.Rendition) string {
 	if r.Codec == "hvc1" || r.Codec == "hev1" {
 		return hevcHLSCodec(r.Height) + ",mp4a.40.2"
 	}
-	return "avc1.4d401f,mp4a.40.2"
+	return avcHLSCodec(r.Height) + ",mp4a.40.2"
 }
 
 func activeEncoder() string {
@@ -175,10 +183,7 @@ func pickFamily(srcW, srcH int, ladder []ladderRung) []ladderRung {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Height > out[j].Height })
 	if len(out) == 0 {
-		h := srcShort
-		if h%2 != 0 {
-			h--
-		}
+		h := srcShort - srcShort%8
 		if h < 16 {
 			h = 16
 		}
@@ -201,10 +206,7 @@ func pickRungsCapped(srcH, maxH int) []ladderRung {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Height < out[j].Height })
 	if len(out) == 0 {
-		h := srcH
-		if h%2 != 0 {
-			h--
-		}
+		h := srcH - srcH%8
 		if h < 16 {
 			h = 16
 		}
@@ -213,27 +215,44 @@ func pickRungsCapped(srcH, maxH int) []ladderRung {
 	return out
 }
 
-func needScale(srcW, srcH int, rung ladderRung) bool {
-	if isPortrait(srcW, srcH) {
-		return srcW != rung.Height
+func roundTo8(n int) int {
+	if n < 8 {
+		return 8
 	}
-	return srcH != rung.Height
+	return ((n + 4) / 8) * 8
+}
+
+func encodeSize(srcW, srcH int, rung ladderRung) (w, h int) {
+	if srcW < 1 {
+		srcW = 1
+	}
+	if srcH < 1 {
+		srcH = 1
+	}
+	if isPortrait(srcW, srcH) {
+		w = roundTo8(rung.Height)
+		h = roundTo8((srcH*w + srcW/2) / srcW)
+		return w, h
+	}
+	h = roundTo8(rung.Height)
+	w = roundTo8((srcW*h + srcH/2) / srcH)
+	return w, h
+}
+
+func needScale(srcW, srcH int, rung ladderRung) bool {
+	w, h := encodeSize(srcW, srcH, rung)
+	return w != srcW || h != srcH
 }
 
 func scaleFilter(srcW, srcH int, rung ladderRung, cuda bool) string {
 	if !needScale(srcW, srcH, rung) {
 		return ""
 	}
+	w, h := encodeSize(srcW, srcH, rung)
 	if cuda {
-		if isPortrait(srcW, srcH) {
-			return fmt.Sprintf("scale_cuda=%d:-2:format=yuv420p", rung.Height)
-		}
-		return fmt.Sprintf("scale_cuda=-2:%d:format=yuv420p", rung.Height)
+		return fmt.Sprintf("scale_cuda=%d:%d:format=yuv420p", w, h)
 	}
-	if isPortrait(srcW, srcH) {
-		return fmt.Sprintf("scale=%d:-2", rung.Height)
-	}
-	return fmt.Sprintf("scale=-2:%d", rung.Height)
+	return fmt.Sprintf("scale=%d:%d", w, h)
 }
 
 func videoEncodeArgs(src string, rung ladderRung, srcW, srcH int, hasAudio, copyAudio, cuda bool) []string {
@@ -268,19 +287,19 @@ func avcEncodeArgs(src string, rung ladderRung, srcW, srcH int, hasAudio, copyAu
 	}
 	switch enc {
 	case encNVENC:
-		args = append(args, "-c:v", encNVENC, "-preset", preset, "-rc", "vbr")
+		args = append(args, "-c:v", encNVENC, "-preset", preset, "-rc", "vbr", "-profile:v", "main")
 		args = append(args, avcRateControl(rung, false, !cuda)...)
 	case encQSV:
-		args = append(args, "-c:v", encQSV, "-preset", preset, "-look_ahead", "0")
+		args = append(args, "-c:v", encQSV, "-preset", preset, "-look_ahead", "0", "-profile:v", "main")
 		args = append(args, avcRateControl(rung, false, true)...)
 	case encVAAPI:
-		args = append(args, "-c:v", encVAAPI)
+		args = append(args, "-c:v", encVAAPI, "-profile:v", "main")
 		args = append(args, "-b:v", fmt.Sprintf("%dk", rung.VideoK),
 			"-maxrate", fmt.Sprintf("%dk", rung.VideoK*2),
 			"-bufsize", fmt.Sprintf("%dk", rung.VideoK*3),
 			"-g", "48", "-bf", "0")
 	default:
-		args = append(args, "-c:v", encLibx264, "-preset", preset)
+		args = append(args, "-c:v", encLibx264, "-preset", preset, "-profile:v", "main")
 		args = append(args, avcRateControl(rung, true, true)...)
 	}
 	args = append(args, muxAudioArgs(hasAudio, rung.AudioK, copyAudio)...)
@@ -304,6 +323,12 @@ func hevcEncodeArgs(src string, rung ladderRung, srcW, srcH int, hasAudio, copyA
 			vf = "format=nv12,hwupload"
 		} else if !strings.Contains(vf, "hwupload") {
 			vf = vf + ",format=nv12,hwupload"
+		}
+	} else if !strings.Contains(vf, "format=") {
+		if vf == "" {
+			vf = "format=yuv420p"
+		} else {
+			vf = vf + ",format=yuv420p"
 		}
 	}
 	if vf != "" {
