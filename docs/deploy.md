@@ -16,7 +16,7 @@
 | 密钥 | 只放 k8s Secret / 本地 `.env`，**不要提交**。可复制模板 [`.env.example`](../.env.example)，清单 [config.md](config.md)。`.gitignore` 已忽略 `.env`、`data/`、`dist/` |
 | 本机端口 | compose Postgres 映射 **5433**；生产 API master **hostPort 8080 / 18080**；测试 API **8081**、测试 SRS **1936** |
 
-NVIDIA 用户态必须与内核模块同版本。worker2 若 `unattended-upgrades` 升了驱动未重启，NVENC Pod 会 CrashLoop（`Driver/library version mismatch`）。修法：重启该节点（NFS 会抖一下）。
+NVIDIA 用户态必须与内核模块同版本。worker2 已对驱动栈 `apt-mark hold`，并在 `/etc/apt/apt.conf.d/51unattended-upgrades-nvidia` 里把 `nvidia-driver-` 等排除出 `unattended-upgrades`。需要升驱动时手动 `apt-mark unhold`、升级、再重启节点（它同时是 NFS，会抖一下）。
 
 ## 本地开发
 

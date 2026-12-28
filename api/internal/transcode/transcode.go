@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -186,14 +185,26 @@ func Process(ctx context.Context, st *store.Postgres, fs *storage.Local, video s
 		}
 	}
 
+	ar := 0.0
+	if info.Height > 0 {
+		ar = float64(info.Width) / float64(info.Height)
+	}
+	if info.DurationMs <= 0 && len(renditions) > 0 {
+		if p, err := fs.Abs(renditions[0].PlaylistKey); err == nil {
+			if d := playlistDurationMs(p); d > 0 {
+				info.DurationMs = d
+			}
+		}
+	}
+
 	thumbRel := outPrefix + "/thumb.jpg"
 	thumbAbs, _ := fs.Abs(thumbRel)
-	ss := "1"
-	if info.DurationMs > 3000 {
-		ss = fmt.Sprintf("%.2f", float64(info.DurationMs)/1000.0*0.1)
+	hlsPL := ""
+	if len(renditions) > 0 {
+		hlsPL, _ = fs.Abs(renditions[0].PlaylistKey)
 	}
-	_ = runFFmpeg(ctx, []string{"-y", "-ss", ss, "-i", src, "-frames:v", "1", "-q:v", "3", thumbAbs})
-	if _, err := os.Stat(thumbAbs); err != nil {
+	if err := grabJPEGThumb(ctx, src, hlsPL, thumbAbs, info.DurationMs); err != nil {
+		slog.Warn("transcode thumb", "id", video.ID, "err", err)
 		thumbRel = ""
 	}
 	thumbURL := ""
@@ -201,10 +212,6 @@ func Process(ctx context.Context, st *store.Postgres, fs *storage.Local, video s
 		thumbURL = fs.URL(thumbRel)
 	}
 
-	ar := 0.0
-	if info.Height > 0 {
-		ar = float64(info.Width) / float64(info.Height)
-	}
 	db, cancel := persistCtx()
 	err = st.SaveTranscodeSuccess(db, video.ID, store.TranscodeResult{
 		DurationMs:   info.DurationMs,
@@ -287,6 +294,14 @@ func processAudio(ctx context.Context, st *store.Postgres, fs *storage.Local, vi
 	thumbURL := ""
 	if thumbRel != "" {
 		thumbURL = fs.URL(thumbRel)
+	}
+
+	if info.DurationMs <= 0 {
+		if p, err := fs.Abs(aRel + "/index.m3u8"); err == nil {
+			if d := playlistDurationMs(p); d > 0 {
+				info.DurationMs = d
+			}
+		}
 	}
 
 	db, cancel := persistCtx()
@@ -416,23 +431,7 @@ func writeMasterPrefixed(path string, renditions []store.Rendition, info probe, 
 }
 
 func outputSize(srcW, srcH, rungH int) (w, h int) {
-	if srcW <= 0 || srcH <= 0 {
-		return rungH, rungH
-	}
-	if isPortrait(srcW, srcH) {
-		w = rungH
-		h = int(math.Round(float64(rungH) * float64(srcH) / float64(srcW)))
-	} else {
-		h = rungH
-		w = int(math.Round(float64(rungH) * float64(srcW) / float64(srcH)))
-	}
-	if w%2 != 0 {
-		w++
-	}
-	if h%2 != 0 {
-		h++
-	}
-	return w, h
+	return encodeSize(srcW, srcH, ladderRung{Height: rungH})
 }
 
 func ffprobe(ctx context.Context, src string) (probe, error) {
@@ -454,18 +453,21 @@ func ffprobeMedia(ctx context.Context, src string) (probe, error) {
 	}
 	var parsed struct {
 		Streams []struct {
-			CodecType   string `json:"codec_type"`
-			CodecName   string `json:"codec_name"`
-			Width       int    `json:"width"`
-			Height      int    `json:"height"`
-			Channels    int    `json:"channels"`
-			BitRate     string `json:"bit_rate"`
+			CodecType   string            `json:"codec_type"`
+			CodecName   string            `json:"codec_name"`
+			Width       int               `json:"width"`
+			Height      int               `json:"height"`
+			Channels    int               `json:"channels"`
+			BitRate     string            `json:"bit_rate"`
+			Duration    string            `json:"duration"`
+			Tags        map[string]string `json:"tags"`
 			Disposition struct {
 				AttachedPic int `json:"attached_pic"`
 			} `json:"disposition"`
 		} `json:"streams"`
 		Format struct {
-			Duration string `json:"duration"`
+			Duration string            `json:"duration"`
+			Tags     map[string]string `json:"tags"`
 		} `json:"format"`
 	}
 	if err := json.Unmarshal(out, &parsed); err != nil {
@@ -493,11 +495,98 @@ func ffprobeMedia(ctx context.Context, src string) (probe, error) {
 		case "subtitle":
 			p.HasSubs = true
 		}
+		p.DurationMs = maxDurationMs(p.DurationMs, parseDurationMs(s.Duration), tagDurationMs(s.Tags))
 	}
-	if d, err := strconv.ParseFloat(parsed.Format.Duration, 64); err == nil {
-		p.DurationMs = int(d * 1000)
-	}
+	p.DurationMs = maxDurationMs(p.DurationMs, parseDurationMs(parsed.Format.Duration), tagDurationMs(parsed.Format.Tags))
 	return p, nil
+}
+
+func tagDurationMs(tags map[string]string) int {
+	if tags == nil {
+		return 0
+	}
+	for k, v := range tags {
+		if strings.EqualFold(k, "DURATION") || strings.EqualFold(k, "DURATION-eng") {
+			return parseDurationMs(v)
+		}
+	}
+	return 0
+}
+
+func parseDurationMs(s string) int {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.EqualFold(s, "N/A") {
+		return 0
+	}
+	if d, err := strconv.ParseFloat(s, 64); err == nil && d > 0 {
+		return int(d * 1000)
+	}
+	parts := strings.Split(s, ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return 0
+	}
+	var h, m int
+	var sec float64
+	var err error
+	if len(parts) == 3 {
+		if h, err = strconv.Atoi(parts[0]); err != nil {
+			return 0
+		}
+		if m, err = strconv.Atoi(parts[1]); err != nil {
+			return 0
+		}
+		if sec, err = strconv.ParseFloat(parts[2], 64); err != nil {
+			return 0
+		}
+	} else {
+		if m, err = strconv.Atoi(parts[0]); err != nil {
+			return 0
+		}
+		if sec, err = strconv.ParseFloat(parts[1], 64); err != nil {
+			return 0
+		}
+	}
+	ms := int((float64(h*3600+m*60) + sec) * 1000)
+	if ms < 0 {
+		return 0
+	}
+	return ms
+}
+
+func maxDurationMs(vals ...int) int {
+	best := 0
+	for _, v := range vals {
+		if v > best {
+			best = v
+		}
+	}
+	return best
+}
+
+func playlistDurationMs(path string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	var sec float64
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "#EXTINF:") {
+			continue
+		}
+		body := strings.TrimPrefix(line, "#EXTINF:")
+		if i := strings.IndexByte(body, ','); i >= 0 {
+			body = body[:i]
+		}
+		d, err := strconv.ParseFloat(strings.TrimSpace(body), 64)
+		if err == nil && d > 0 {
+			sec += d
+		}
+	}
+	if sec <= 0 {
+		return 0
+	}
+	return int(sec * 1000)
 }
 
 func runFFmpeg(ctx context.Context, args []string) error {
@@ -589,6 +678,47 @@ func parseOutTime(s string) (time.Duration, error) {
 		return 0, fmt.Errorf("bad out_time")
 	}
 	return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec*float64(time.Second)), nil
+}
+
+func grabJPEGThumb(ctx context.Context, src, hlsPlaylist, dst string, durationMs int) error {
+	ss := "1"
+	if durationMs > 3000 {
+		ss = fmt.Sprintf("%.2f", float64(durationMs)/1000.0*0.1)
+	}
+	try := func(in string) error {
+		if in == "" {
+			return fmt.Errorf("empty input")
+		}
+		args := []string{"-y", "-ss", ss}
+		if strings.HasSuffix(strings.ToLower(in), ".m3u8") {
+			args = append(args, "-allowed_extensions", "ALL")
+		}
+		args = append(args, "-i", in, "-frames:v", "1", "-q:v", "3", dst)
+		if err := runFFmpeg(ctx, args); err != nil {
+			return err
+		}
+		st, err := os.Stat(dst)
+		if err != nil {
+			return err
+		}
+		if st.Size() < 100 {
+			return fmt.Errorf("thumb too small")
+		}
+		return nil
+	}
+	if err := try(src); err == nil {
+		return nil
+	} else {
+		slog.Warn("transcode thumb source", "err", err)
+	}
+	if hlsPlaylist != "" && hlsPlaylist != src {
+		if err := try(hlsPlaylist); err == nil {
+			return nil
+		} else {
+			slog.Warn("transcode thumb hls", "err", err)
+		}
+	}
+	return fmt.Errorf("thumb failed")
 }
 
 func ExtractJPEG(ctx context.Context, src, dst string) error {

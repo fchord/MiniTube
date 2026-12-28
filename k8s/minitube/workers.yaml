@@ -71,7 +71,7 @@ metadata:
   name: minitube-worker-nvenc-master
   namespace: minitube
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: minitube-worker
@@ -200,7 +200,7 @@ metadata:
   name: minitube-worker-qsv-w1
   namespace: minitube
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: minitube-worker

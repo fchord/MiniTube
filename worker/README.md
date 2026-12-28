@@ -19,4 +19,4 @@ make worker
 | 3 | k8s-worker2 | UHD 630 QSV | `h264_qsv` |
 | 4 | k8s-worker1 | HD 2000 VAAPI | `h264_vaapi` |
 
-只有当前空闲且 rank 最高的 worker 会抢新任务；更高档忙碌或掉线时才落到下一档。硬编设备不可用时任务退回队列，该 worker 标为不健康。
+只有当前空闲且 rank 最高的 worker 会抢新任务；更高档忙碌或掉线时才落到下一档。硬编设备不可用时任务退回队列，该 worker 标为不健康。生产把 master（GTX 960）和 worker1 的 replicas 置 0，转码固定在 worker2。

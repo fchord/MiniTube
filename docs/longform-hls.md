@@ -61,7 +61,7 @@ HEVC 是否发给 Chromium：仅当 `MediaSource.isTypeSupported('video/mp4; cod
 | 1440 | `hvc1.1.6.L150.B0` |
 | ≥2160 | `hvc1.1.6.L153.B0` |
 
-音频仍 `,mp4a.40.2`。AVC 最高 720，维持 `avc1.4d401f,mp4a.40.2`。
+音频仍 `,mp4a.40.2`。AVC 720 及以下维持 `avc1.4d401f,mp4a.40.2`；1080 用 `avc1.4d402a,mp4a.40.2`（Main Level 4.2，覆盖 1080p60）。
 
 ## 播放器行为
 

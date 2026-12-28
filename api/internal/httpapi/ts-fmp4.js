@@ -277,7 +277,7 @@
       const b = new BitReader(nalRbsp(nal));
       b.u(4);
       const maxSub = b.u(3);
-      b.u(1);
+      const temporalNest = b.u(1);
       const ptl = {
         space: b.u(2),
         tier: b.u(1),
@@ -316,8 +316,9 @@
       const lumaM8 = b.ue();
       const chromaM8 = b.ue();
       return {
-        w: dw, h: dh, chroma: chroma, ptl: ptl,
-        bitDepthLumaMinus8: lumaM8, bitDepthChromaMinus8: chromaM8
+        w: dw, h: dh, codedW: w, codedH: h, chroma: chroma, ptl: ptl,
+        bitDepthLumaMinus8: lumaM8, bitDepthChromaMinus8: chromaM8,
+        maxSubLayers: maxSub + 1, temporalIdNested: temporalNest
       };
     } catch (e) {
       return null;
@@ -367,7 +368,9 @@
     cfg[16] = 0xfc | (chroma & 3);
     cfg[17] = 0xf8 | (lumaM8 & 7);
     cfg[18] = 0xf8 | (chromaM8 & 7);
-    cfg[21] = 0x03;
+    const layers = (info && info.maxSubLayers) || 1;
+    const nested = (info && info.temporalIdNested) ? 1 : 0;
+    cfg[21] = ((layers & 7) << 3) | ((nested & 1) << 2) | 3;
     cfg[22] = arrays.length;
     slog("hvcC", "w=" + (info && info.w), "h=" + (info && info.h), "idc=" + ptl.idc, "level=" + ptl.level, "bit=" + (8 + lumaM8), "arrays=" + arrays.length);
     return { box: box("hvcC", concat([cfg].concat(arrays))), info: info, ptl: ptl };
@@ -381,6 +384,36 @@
     const tier = ptl.tier ? "H" : "L";
     const level = ptl.level || 93;
     return "hvc1." + idc + "." + hex + "." + tier + level + ".B0";
+  }
+
+  function silentAAC(ch) {
+    if (ch === 1) return new Uint8Array([0x01, 0x18, 0x20, 0x07]);
+    return new Uint8Array([0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c]);
+  }
+
+  function fillAudioGaps(frames, freq) {
+    if (!frames.length) return frames;
+    const frameDur = Math.max(1, Math.round(1024 * TIMESCALE / (freq || 44100)));
+    const silence = silentAAC(frames[0].ch || 2);
+    const out = [];
+    let expect = frames[0].pts || 0;
+    for (let i = 0; i < frames.length; i++) {
+      const f = frames[i];
+      const pts = f.pts || expect;
+      let missing = Math.round((pts - expect) / frameDur);
+      if (missing < 0) missing = 0;
+      if (missing > 48) missing = 48;
+      for (let n = 0; n < missing; n++) {
+        out.push({
+          data: silence, off: f.off, pts: expect, dur: frameDur,
+          freq: f.freq, ch: f.ch, obj: f.obj, freqI: f.freqI, silent: true
+        });
+        expect += frameDur;
+      }
+      out.push(f);
+      expect = pts + frameDur;
+    }
+    return out;
   }
 
   function parseADTS(buf) {
@@ -638,8 +671,7 @@
       }
       const lumaM8 = hv.info && hv.info.bitDepthLumaMinus8 != null ? hv.info.bitDepthLumaMinus8 : 0;
       if (lumaM8 > 0) {
-        slog("hevc 10bit", "bit=" + (8 + lumaM8), w + "x" + h);
-        throw new Error("hevc 10bit");
+        slog("hevc 10bit", "bit=" + (8 + lumaM8), w + "x" + h, "try mse");
       }
     }
     st.w = w;
@@ -662,6 +694,12 @@
         f.dur = frameDur;
         acc += frameDur;
       });
+      const filled = fillAudioGaps(aFrames, freq);
+      if (filled.length !== aFrames.length) {
+        slog("audio gap fill", "in=" + aFrames.length, "out=" + filled.length);
+      }
+      aFrames.length = 0;
+      for (let i = 0; i < filled.length; i++) aFrames.push(filled[i]);
       if (!st.audio) {
         st.audio = { freq: freq, ch: aFrames[0].ch, obj: aFrames[0].obj, freqI: aFrames[0].freqI };
       }
@@ -674,13 +712,15 @@
     const mdatParts = [];
     let keys = 0;
     let lastDts = samplesIn[0].dts != null ? samplesIn[0].dts : samplesIn[0].pts;
+    let prevDur = Math.round(TIMESCALE * 1001 / 24000);
     samplesIn.forEach(function (s, i) {
       const dts = s.dts != null ? s.dts : s.pts;
       const next = i + 1 < samplesIn.length
         ? (samplesIn[i + 1].dts != null ? samplesIn[i + 1].dts : samplesIn[i + 1].pts)
-        : dts + Math.round(TIMESCALE / 30);
+        : dts + prevDur;
       let dur = next - dts;
-      if (dur <= 0) dur = Math.round(TIMESCALE / 30);
+      if (dur <= 0) dur = prevDur;
+      prevDur = dur;
       const payload = lengthPrefixed(s.nals, skip);
       if (!payload.length) return;
       const key = s.nals.some(function (n) {
@@ -749,6 +789,26 @@
       out.push({ bandwidth: bw, width: res ? Number(res[1]) : 0, height: res ? Number(res[2]) : 0, codecs: codecs, url: url.trim() });
     }
     return out.sort(function (a, b) { return a.height - b.height; });
+  }
+
+  function aligned8(lv) {
+    const w = lv && lv.width, h = lv && lv.height;
+    if (!(w > 0) || !(h > 0)) return true;
+    return (w % 8 === 0) && (h % 8 === 0);
+  }
+
+  function pickAligned(list, want) {
+    const ok = (list || []).filter(aligned8);
+    if (!ok.length) return null;
+    let pick = ok[0];
+    if (want > 0) {
+      for (let i = 0; i < ok.length; i++) {
+        if (ok[i].height <= want) pick = ok[i];
+      }
+      return pick;
+    }
+    pick = ok[Math.min(ok.length - 1, 2)] || ok[0];
+    return pick;
   }
 
   function parseMedia(text) {
@@ -1097,7 +1157,7 @@
         }, 50);
       },
       setHeight: function (h) {
-        const lv = levels.filter(function (x) { return x.height === h; })[0];
+        const lv = pickAligned(levels, Number(h) || 0);
         if (!lv) return;
         if (current && current.height === h) return;
         const t = video.currentTime || 0;
@@ -1123,15 +1183,15 @@
       const master = await (await get(opts.src)).text();
       levels = parseMaster(master);
       if (!levels.length) throw new Error("empty master");
-      let pick = levels[0];
-      const want = Number(opts.height) || 0;
-      if (want > 0) {
-        for (let i = 0; i < levels.length; i++) {
-          if (levels[i].height <= want) pick = levels[i];
-        }
-      } else {
-        pick = levels[Math.min(levels.length - 1, 2)] || levels[0];
+      const skipped = levels.filter(function (lv) { return !aligned8(lv); });
+      if (skipped.length) {
+        slog("skip unaligned", skipped.map(function (lv) { return lv.width + "x" + lv.height; }).join(","));
       }
+      levels = levels.filter(aligned8);
+      const want = Number(opts.height) || 0;
+      const pick = pickAligned(levels, want);
+      if (!pick) throw new Error("no aligned hevc");
+      slog("pick aligned", pick.height + "p", pick.width + "x" + pick.height);
       await loadLevel(pick);
       await pump();
     })().catch(function (e) {

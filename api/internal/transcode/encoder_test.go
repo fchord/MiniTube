@@ -15,8 +15,11 @@ func TestPickRungsCapped(t *testing.T) {
 		t.Fatalf("720 cap: %#v", h)
 	}
 	all := pickRungsCapped(1080, 1080)
-	if len(all) != 5 || all[4].Height != 720 {
-		t.Fatalf("AVC has no 1080: %#v", all)
+	if len(all) != 6 || all[5].Height != 1080 {
+		t.Fatalf("AVC 1080: %#v", all)
+	}
+	if all[5].VideoK != 3000 || all[5].AudioK != 256 || all[5].Bandwidth != 3_256_000 {
+		t.Fatalf("AVC 1080 rates: %#v", all[5])
 	}
 	low := pickRungsCapped(240, 1080)
 	if len(low) != 2 || low[0].Height != 144 || low[1].Height != 240 {
@@ -35,7 +38,7 @@ func TestPickRungsNoUpscalePortrait4K(t *testing.T) {
 			hevc = append(hevc, r.Height)
 		}
 	}
-	if len(avc) != 5 || avc[0] != 720 {
+	if len(avc) != 6 || avc[0] != 1080 {
 		t.Fatalf("avc: %v", avc)
 	}
 	if len(hevc) != 8 || hevc[0] != 2160 {
@@ -43,13 +46,48 @@ func TestPickRungsNoUpscalePortrait4K(t *testing.T) {
 	}
 }
 
+func TestEncodeSizeSnapsTo8(t *testing.T) {
+	w, h := encodeSize(3840, 1608, hevcLadder[2]) // 1080
+	if h != 1080 || w%8 != 0 || h%8 != 0 {
+		t.Fatalf("1080 ultra-wide: %dx%d", w, h)
+	}
+	if w != 2576 {
+		t.Fatalf("3840x1608 → 1080 want 2576x1080, got %dx%d", w, h)
+	}
+	w, h = encodeSize(3840, 2160, hevcLadder[2])
+	if w != 1920 || h != 1080 {
+		t.Fatalf("16:9 1080: %dx%d", w, h)
+	}
+	w, h = encodeSize(1080, 1920, hevcLadder[3]) // 720 portrait
+	if w != 720 || h != 1280 {
+		t.Fatalf("9:16 720: %dx%d", w, h)
+	}
+	if scaleFilter(3840, 1608, hevcLadder[2], false) != "scale=2576:1080" {
+		t.Fatalf("scale filter: %s", scaleFilter(3840, 1608, hevcLadder[2], false))
+	}
+	if needScale(1920, 1080, hevcLadder[2]) {
+		t.Fatal("already 1920x1080 should not scale")
+	}
+	ow, oh := outputSize(3840, 1608, 1440)
+	ew, eh := encodeSize(3840, 1608, hevcLadder[1]) // 1440
+	if ow != ew || oh != eh {
+		t.Fatalf("m3u8 %dx%d != encode %dx%d", ow, oh, ew, eh)
+	}
+	if ow%8 != 0 || oh%8 != 0 {
+		t.Fatalf("m3u8 not aligned: %dx%d", ow, oh)
+	}
+	if ow != 3440 || oh != 1440 {
+		t.Fatalf("3840x1608 → 1440 want 3440x1440, got %dx%d", ow, oh)
+	}
+}
+
 func TestVideoEncodeArgsNVENC(t *testing.T) {
 	t.Setenv("TRANSCODE_ENCODER", "h264_nvenc")
 	t.Setenv("TRANSCODE_PRESET", "hq")
 	r := avcLadder[0]
-	cpu := strings.Join(videoEncodeArgs("/tmp/src.mp4", r, 1280, 720, true, false, false), " ")
-	if !strings.Contains(cpu, "h264_nvenc") {
-		t.Fatalf("want nvenc: %s", cpu)
+	cpu := strings.Join(videoEncodeArgs("/tmp/src.mp4", r, 1920, 1080, true, false, false), " ")
+	if !strings.Contains(cpu, "h264_nvenc") || !strings.Contains(cpu, "-b:v 3000k") || !strings.Contains(cpu, "-profile:v main") {
+		t.Fatalf("want nvenc 1080: %s", cpu)
 	}
 	if strings.Contains(cpu, "libx264") || strings.Contains(cpu, "hwaccel") {
 		t.Fatalf("cpu path: %s", cpu)
@@ -58,7 +96,7 @@ func TestVideoEncodeArgsNVENC(t *testing.T) {
 	if !strings.Contains(hevc, "hevc_nvenc") || !strings.Contains(hevc, "-cq 28") || !strings.Contains(hevc, "700k") {
 		t.Fatalf("hevc: %s", hevc)
 	}
-	if !strings.Contains(hevc, "-pix_fmt yuv420p") {
+	if !strings.Contains(hevc, "-pix_fmt yuv420p") || !strings.Contains(hevc, "format=yuv420p") {
 		t.Fatalf("hevc should force 8-bit yuv420p: %s", hevc)
 	}
 	if strings.Contains(hevc, "hwaccel") || strings.Contains(hevc, "scale_cuda") {
@@ -130,6 +168,12 @@ func TestHevcHLSCodec(t *testing.T) {
 	got := streamCODECS(store.Rendition{Codec: "hvc1", Height: 1440})
 	if got != "hvc1.1.6.L150.B0,mp4a.40.2" {
 		t.Fatalf("1440 codecs: %s", got)
+	}
+	if streamCODECS(store.Rendition{Codec: "avc1", Height: 720}) != "avc1.4d401f,mp4a.40.2" {
+		t.Fatalf("avc 720 codecs: %s", streamCODECS(store.Rendition{Codec: "avc1", Height: 720}))
+	}
+	if streamCODECS(store.Rendition{Codec: "avc1", Height: 1080}) != "avc1.4d402a,mp4a.40.2" {
+		t.Fatalf("avc 1080 codecs: %s", streamCODECS(store.Rendition{Codec: "avc1", Height: 1080}))
 	}
 }
 

@@ -17,9 +17,7 @@ spec:
         app: minitube-worker
         rank: "1"
     spec:
-      # nvidia runtime currently fails CDI on worker2 (NVML driver/library
-      # mismatch). Audio HLS is CPU ffmpeg; leave GPU off until the node
-      # toolkit matches the running driver (580.178.04).
+      runtimeClassName: nvidia
       nodeSelector:
         kubernetes.io/hostname: k8s-worker2
       containers:

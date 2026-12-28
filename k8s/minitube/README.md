@@ -5,13 +5,13 @@
 | Rank | Deployment | 节点 | 编码器 |
 | --- | --- | --- | --- |
 | 1 | `minitube-worker-nvenc-w2` | k8s-worker2 | GTX 1050 Ti `h264_nvenc` |
-| 2 | `minitube-worker-nvenc-master` | k8s-master | GTX 960 NVENC，最高 720p |
+| 2 | `minitube-worker-nvenc-master` | k8s-master | GTX 960 NVENC，最高 720p；replicas 0，转码固定 worker2 |
 | 3 | `minitube-worker-qsv-w2` | k8s-worker2 | UHD 630 `h264_qsv`（可与 P1 并行） |
-| 4 | `minitube-worker-qsv-w1` | k8s-worker1 | HD 2000 `h264_vaapi`，节点 NotReady 时 Pending |
+| 4 | `minitube-worker-qsv-w1` | k8s-worker1 | HD 2000 `h264_vaapi`；replicas 0，转码固定 worker2 |
 
 S3 / SeaweedFS 改写放到二期。本地 `make worker` 仍是 `libx264`。
 
-NVIDIA 用户态与内核模块必须同版本。worker2 开了 `unattended-upgrades`，驱动包升完若未重启，会出现 `Driver/library version mismatch`（NVENC Pod CrashLoop）。修法：重启该节点（它同时是 NFS，会抖一下媒体盘）。不要指望只 reload 模块。
+NVIDIA 用户态与内核模块必须同版本。worker2 已 hold 驱动栈并排除 `unattended-upgrades`；升驱动要手动 unhold、升级、再重启（节点同时是 NFS）。不要指望只 reload 模块。
 
 镜像不走 Docker Hub 装 ffmpeg（本机 daemon 代理 `192.168.43.110:10809` 经常挂）：`bundle-ffmpeg.py` 把宿主机 `ffmpeg`/`ffprobe` 和依赖打进 `dist/ffmpeg-bundle`，再 `COPY` 进 `ubuntu:22.04`。
 
