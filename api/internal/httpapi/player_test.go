@@ -119,6 +119,9 @@ func TestPlayerAssetsEmbedded(t *testing.T) {
 	if !strings.Contains(html, "@media (max-width: 640px)") || !strings.Contains(html, "padding: 0 0 16px") {
 		t.Fatal("watch.html should edge-to-edge the player on narrow phones")
 	}
+	if !strings.Contains(html, "watch-face") || !strings.Contains(html, "watch-text") || !strings.Contains(html, "次观看") || !strings.Contains(html, `"@" + handle`) || strings.Contains(html, `Math.round(meta.durationMs / 1000) + "s"`) {
+		t.Fatal("watch.html should show channel logo, @handle, views, and publish time")
+	}
 	livePage, err := watchHTML.ReadFile("live.html")
 	if err != nil {
 		t.Fatal(err)
