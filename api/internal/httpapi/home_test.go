@@ -47,6 +47,9 @@ func TestHomeRecommendFeed(t *testing.T) {
 	if page.StatusCode != 200 || !strings.Contains(page.body, "/v1/feed/home") || !strings.Contains(page.body, `id="recLongTop"`) || !strings.Contains(page.body, `class="ch-section is-empty"`) || !strings.Contains(page.body, "media-face") || !strings.Contains(page.body, "ch.avatarUrl") || !strings.Contains(page.body, `.media-face img`) || !strings.Contains(page.body, "repeat(4, minmax(0, 1fr))") || !strings.Contains(page.body, "minmax(200px, 1fr)") || !strings.Contains(page.body, "min-width: 641px") || !strings.Contains(page.body, "thumb-kind res") || !strings.Contains(page.body, ">HD<") || !strings.Contains(page.body, ">4K<") {
 		t.Fatalf("home page recommend: %d", page.StatusCode)
 	}
+	if strings.Contains(page.body, `class="thumb-meta"`) || !strings.Contains(page.body, "left: 6px; top: 6px") {
+		t.Fatal("home thumbs should keep HD/4K/audio badges at the top-left")
+	}
 	if strings.Contains(page.body, "home-links") || strings.Contains(page.body, "订阅时间线") {
 		t.Fatalf("home still has nav links")
 	}
