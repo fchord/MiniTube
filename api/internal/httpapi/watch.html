@@ -18,7 +18,49 @@
     header a { color: var(--mt-link); text-decoration: none; }
     main { max-width: 960px; margin: 0 auto; padding: 16px; }
     h1 { font-size: 1.25rem; font-weight: 600; }
-    .meta { color: var(--mt-muted); font-size: .9rem; }
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 0;
+      color: var(--mt-muted);
+      font-size: .9rem;
+    }
+    .watch-face {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #2a4a7a;
+      color: var(--mt-gold);
+      font-size: 14px;
+      font-weight: 600;
+      overflow: hidden;
+      line-height: 1;
+      text-decoration: none;
+    }
+    .watch-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .watch-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 36px;
+      min-width: 0;
+    }
+    .watch-handle {
+      color: var(--mt-fg);
+      text-decoration: none;
+      font-size: .9rem;
+      line-height: 18px;
+    }
+    .watch-sub {
+      color: var(--mt-muted);
+      font-size: .8rem;
+      line-height: 16px;
+    }
     .err { color: #f88; }
     @media (max-width: 640px) {
       main { max-width: none; padding: 0 0 16px; }
@@ -32,7 +74,7 @@
   <main>
     <div id="player"></div>
     <h1 id="title">加载中…</h1>
-    <p class="meta" id="meta"></p>
+    <div class="meta" id="meta" hidden></div>
     <p class="err" id="err"></p>
   </main>
   <script>
@@ -41,6 +83,48 @@
     const errEl = document.getElementById("err");
     function slog() {
       try { console.log.apply(console, ["[mt-watch]"].concat([].slice.call(arguments))); } catch (e) {}
+    }
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    }
+    function timeAgo(iso) {
+      if (!iso) return "";
+      const t = new Date(iso).getTime();
+      if (!Number.isFinite(t)) return "";
+      const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
+      if (sec < 60) return sec + "秒前";
+      const min = Math.round(sec / 60);
+      if (min < 60) return min + "分钟前";
+      const hour = Math.round(min / 60);
+      if (hour < 24) return hour + "小时前";
+      const day = Math.round(hour / 24);
+      if (day < 30) return day + "天前";
+      const month = Math.round(day / 30);
+      if (month < 12) return month + "个月前";
+      return Math.round(day / 365) + "年前";
+    }
+    function fillWatchMeta(meta) {
+      const el = document.getElementById("meta");
+      const ch = meta.channel || {};
+      const handle = String(ch.handle || "").trim();
+      const name = String(ch.name || handle || "").trim();
+      const href = handle ? "/c/" + encodeURIComponent(handle) : "";
+      const letter = esc(name ? [...name][0] : "?");
+      const face = ch.avatarUrl
+        ? `<img alt="" src="${esc(ch.avatarUrl)}">`
+        : letter;
+      const faceHtml = href
+        ? `<a class="watch-face" href="${esc(href)}" aria-label="${esc(name || handle || "频道")}">${face}</a>`
+        : `<span class="watch-face">${face}</span>`;
+      const at = handle ? "@" + handle : (name ? "@" + name : "");
+      const handleHtml = at
+        ? (href ? `<a class="watch-handle" href="${esc(href)}">${esc(at)}</a>` : `<span class="watch-handle">${esc(at)}</span>`)
+        : "";
+      const views = (meta.viewCount == null ? 0 : meta.viewCount) + "次观看";
+      const ago = timeAgo(meta.publishedAt || meta.createdAt);
+      const sub = ago ? views + " · " + ago : views;
+      el.innerHTML = faceHtml + `<span class="watch-text">${handleHtml}<span class="watch-sub">${esc(sub)}</span></span>`;
+      el.hidden = false;
     }
     function token() { return window.mtAuth && window.mtAuth.getToken(); }
     function headers() {
@@ -63,9 +147,7 @@
       if (meta.kind === "short") { location.replace("/shorts/" + VIDEO_ID); return; }
       document.getElementById("title").textContent = meta.title || "未命名";
       document.title = (meta.title || "MiniTube") + " · MiniTube";
-      document.getElementById("meta").textContent =
-        (meta.channel && meta.channel.name ? meta.channel.name : "") +
-        (meta.durationMs ? " · " + Math.round(meta.durationMs / 1000) + "s" : "");
+      fillWatchMeta(meta);
       const pb = window.mtClientCap
         ? await window.mtClientCap.fetchPlayback(API, VIDEO_ID, headers(), { page: "watch" })
         : await getJSON("/v1/videos/" + VIDEO_ID + "/playback");
