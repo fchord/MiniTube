@@ -36,6 +36,8 @@ func TestTsFmp4Asset(t *testing.T) {
 		"tsOffApplied",
 		"segStartAt",
 		"freezeFrame",
+		"mt-freeze",
+		"canvas.mt-freeze",
 		"height <= want",
 		"aligned8",
 		"pickAligned",
