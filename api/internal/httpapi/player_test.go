@@ -31,6 +31,9 @@ func TestPlayerAssetsEmbedded(t *testing.T) {
 	if !strings.Contains(cssBody, "is-audio") {
 		t.Fatal("player.css missing audio poster layout")
 	}
+	if !strings.Contains(cssBody, "canvas.mt-freeze") {
+		t.Fatal("player.css missing seek freeze overlay")
+	}
 	if !strings.Contains(cssBody, ".mt-kind") {
 		t.Fatal("player.css missing audio kind badge")
 	}

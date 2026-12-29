@@ -852,23 +852,36 @@
     const origPoster = video.getAttribute("poster") || "";
     let freezeOn = false;
 
+    function freezeCanvas() {
+      const stage = video.parentElement;
+      if (!stage) return null;
+      let c = stage.querySelector("canvas.mt-freeze");
+      if (!c) {
+        c = document.createElement("canvas");
+        c.className = "mt-freeze";
+        c.setAttribute("aria-hidden", "true");
+        stage.appendChild(c);
+      }
+      return c;
+    }
     function freezeFrame() {
       try {
         if (!(video.videoWidth > 16) || video.readyState < 2) return;
-        const c = document.createElement("canvas");
-        const vw = video.videoWidth, vh = video.videoHeight;
-        const w = vw > 640 ? 640 : vw;
-        const h = Math.max(1, Math.round(vh * w / vw));
-        c.width = w;
-        c.height = h;
-        c.getContext("2d").drawImage(video, 0, 0, w, h);
-        video.poster = c.toDataURL("image/jpeg", 0.55);
+        const c = freezeCanvas();
+        if (!c) return;
+        c.width = video.videoWidth;
+        c.height = video.videoHeight;
+        c.getContext("2d").drawImage(video, 0, 0);
+        c.hidden = false;
         freezeOn = true;
       } catch (e) {}
     }
     function restorePoster() {
       if (!freezeOn) return;
       freezeOn = false;
+      const stage = video.parentElement;
+      const c = stage && stage.querySelector("canvas.mt-freeze");
+      if (c) c.hidden = true;
       if (origPoster) video.poster = origPoster;
       else video.removeAttribute("poster");
     }
