@@ -82,4 +82,7 @@ func TestRegisterSharedEmailChineseUsername(t *testing.T) {
 	if loginPage.StatusCode != 200 || !strings.Contains(loginPage.body, "用户名") {
 		t.Fatalf("login page: %d", loginPage.StatusCode)
 	}
+	if !strings.Contains(loginPage.body, "defaultChannel") || !strings.Contains(loginPage.body, "goAfterLogin") {
+		t.Fatal("login page should send a successful login to the default channel")
+	}
 }
