@@ -279,6 +279,9 @@ func TestPhase1Acceptance(t *testing.T) {
 	if loginPage.StatusCode != 200 || !strings.Contains(loginPage.body, "/v1/auth/login") || !strings.Contains(loginPage.body, "/register") {
 		t.Fatalf("login page: %d", loginPage.StatusCode)
 	}
+	if !strings.Contains(loginPage.body, "defaultChannel") || !strings.Contains(loginPage.body, `"/c/"`) || !strings.Contains(loginPage.body, "goAfterLogin") {
+		t.Fatal("login page should send a successful login to the default channel")
+	}
 	regPage := do(t, h.ts, http.MethodGet, "/register", "", nil)
 	if regPage.StatusCode != 200 || !strings.Contains(regPage.body, "/v1/auth/register") || !strings.Contains(regPage.body, "passwordConfirm") || !strings.Contains(regPage.body, "2–32") {
 		t.Fatalf("register page: %d", regPage.StatusCode)

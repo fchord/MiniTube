@@ -38,12 +38,40 @@
   </main>
   <script>
     const errEl = document.getElementById("err");
-    function safeNext() {
-      const n = new URLSearchParams(location.search).get("next") || "/";
-      if (!n.startsWith("/") || n.startsWith("//")) return "/";
+    function requestedNext() {
+      const n = new URLSearchParams(location.search).get("next") || "";
+      if (!n.startsWith("/") || n.startsWith("//")) return "";
       return n;
     }
-    if (window.mtAuth.getToken()) location.replace(safeNext());
+    function channelHome(user) {
+      const handle = user && user.defaultChannel && user.defaultChannel.handle;
+      if (handle) return "/c/" + encodeURIComponent(handle);
+      if (user && user.username) return "/u/" + encodeURIComponent(user.username);
+      return "/";
+    }
+    async function goAfterLogin(user) {
+      const next = requestedNext();
+      if (next) {
+        location.replace(next);
+        return;
+      }
+      if (user) {
+        location.replace(channelHome(user));
+        return;
+      }
+      const tok = window.mtAuth.getToken();
+      if (!tok) {
+        location.replace("/");
+        return;
+      }
+      const r = await fetch("/v1/me", { headers: { Authorization: "Bearer " + tok } });
+      if (!r.ok) {
+        location.replace("/");
+        return;
+      }
+      location.replace(channelHome(await r.json()));
+    }
+    if (window.mtAuth.getToken()) goAfterLogin();
     document.getElementById("form").addEventListener("submit", async e => {
       e.preventDefault();
       errEl.textContent = "";
@@ -58,7 +86,7 @@
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { errEl.textContent = data.message || "登录失败"; return; }
       window.mtAuth.setToken(data.accessToken);
-      location.href = safeNext();
+      goAfterLogin(data.user);
     });
   </script>
   <script src="/static/account.js"></script>
