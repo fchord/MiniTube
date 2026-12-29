@@ -109,6 +109,12 @@ func TestShortsPlaybackPage(t *testing.T) {
 	if !strings.Contains(chBody, "thumb-kind res") || !strings.Contains(chBody, ">HD<") || !strings.Contains(chBody, ">4K<") || !strings.Contains(chBody, "p >= 2160") || !strings.Contains(chBody, "p >= 1080") {
 		t.Fatal("channel thumbs should badge HD and 4K")
 	}
+	if strings.Contains(chBody, `class="thumb-meta"`) || !strings.Contains(chBody, "left: 6px; top: 6px") {
+		t.Fatal("channel thumbs should keep HD/4K/audio badges at the top-left")
+	}
+	if !strings.Contains(chBody, `class="thumb-actions"`) || strings.Contains(chBody, ".media-pick {\n      position: absolute;\n      top: 6px;\n      left: 6px;") {
+		t.Fatal("manage checkbox should sit at the top-right, with the hide eye on its left")
+	}
 	for _, name := range []string{"shorts-engine.js", "shorts-worklet.js", "shorts-worker.js", "shorts-decode-worker.js", "client-cap.js"} {
 		if _, err := watchHTML.ReadFile(name); err != nil {
 			t.Fatalf("missing %s: %v", name, err)

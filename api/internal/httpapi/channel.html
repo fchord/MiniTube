@@ -86,10 +86,16 @@
       border-radius: 6px;
       display: block;
     }
-    .vis-private, .vis-eye {
+    .thumb-actions {
       position: absolute;
       top: 6px;
       right: 6px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .vis-private, .vis-eye {
       width: 22px;
       height: 22px;
       border-radius: 50%;
@@ -101,13 +107,15 @@
       border: 0;
       padding: 0;
     }
-    .vis-eye { cursor: pointer; z-index: 2; }
-    .vis-private svg, .vis-eye svg { width: 14px; height: 14px; display: block; }
-    .media-pick {
+    .vis-private {
       position: absolute;
       top: 6px;
-      left: 6px;
+      right: 6px;
       z-index: 2;
+    }
+    .vis-eye { cursor: pointer; }
+    .vis-private svg, .vis-eye svg { width: 14px; height: 14px; display: block; }
+    .media-pick {
       width: 22px;
       height: 22px;
       border-radius: 4px;
@@ -472,16 +480,19 @@
       const type = opts.type || "video";
       const id = opts.id || "";
       let extras = "";
-      if (MANAGE && !liveNow) {
-        extras += `<label class="media-pick"><input type="checkbox" data-type="${esc(type)}" data-id="${esc(id)}" data-title="${esc(title)}"></label>`;
-      }
+      extras += thumbKindBadge(kind, opts.width, opts.height);
+      let actions = "";
       if (MANAGE && !liveNow && !trash) {
         const hidden = vis === "private";
-        extras += `<button type="button" class="vis-eye" data-type="${esc(type)}" data-id="${esc(id)}" data-vis="${esc(vis || "public")}" title="${hidden ? "已隐藏，点击公开" : "公开，点击隐藏"}" aria-label="${hidden ? "已隐藏" : "公开"}">${hidden ? EYE_CLOSED : EYE_OPEN}</button>`;
-      } else if (!MANAGE && vis === "private") {
+        actions += `<button type="button" class="vis-eye" data-type="${esc(type)}" data-id="${esc(id)}" data-vis="${esc(vis || "public")}" title="${hidden ? "已隐藏，点击公开" : "公开，点击隐藏"}" aria-label="${hidden ? "已隐藏" : "公开"}">${hidden ? EYE_CLOSED : EYE_OPEN}</button>`;
+      }
+      if (MANAGE && !liveNow) {
+        actions += `<label class="media-pick"><input type="checkbox" data-type="${esc(type)}" data-id="${esc(id)}" data-title="${esc(title)}"></label>`;
+      }
+      if (actions) extras += `<span class="thumb-actions">${actions}</span>`;
+      else if (!MANAGE && vis === "private") {
         extras += `<span class="vis-private" title="私藏" aria-label="私藏">${EYE_CLOSED}</span>`;
       }
-      extras += thumbKindBadge(kind, opts.width, opts.height);
       if (opts.liveStart) {
         extras += `<span class="thumb-dur" data-live-start="${esc(opts.liveStart)}">${esc(fmtHMS(Date.now() - new Date(opts.liveStart).getTime()))}</span>`;
       } else if (opts.durationMs != null && Number.isFinite(Number(opts.durationMs)) && Number(opts.durationMs) > 0) {
