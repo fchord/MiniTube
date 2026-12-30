@@ -48,7 +48,7 @@ func (s *Server) listChannelTrash(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	limit := parseLimit(r)
+	limit := parseChannelListLimit(r)
 	videos, err := s.store.ListDeletedVideos(r.Context(), ch.ID, "long", limit)
 	if err != nil {
 		writeErr(w, err)

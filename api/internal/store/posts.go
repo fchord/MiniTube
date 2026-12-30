@@ -84,7 +84,11 @@ func (p *Postgres) ListPostsByAuthor(ctx context.Context, authorID uuid.UUID, li
 }
 
 func (p *Postgres) ListPostsByChannel(ctx context.Context, channelID uuid.UUID, limit int) ([]Post, error) {
-	return p.listPosts(ctx, postSelect+" WHERE p.channel_id = $1 ORDER BY p.created_at DESC LIMIT $2", channelID, limit)
+	q := postSelect + " WHERE p.channel_id = $1 ORDER BY p.created_at DESC"
+	if limit > 0 {
+		return p.listPosts(ctx, q+" LIMIT $2", channelID, limit)
+	}
+	return p.listPostsQuery(ctx, q, channelID)
 }
 
 func (p *Postgres) ListFeedPosts(ctx context.Context, userID uuid.UUID, limit int) ([]Post, error) {
@@ -108,7 +112,11 @@ func scanPost(row interface{ Scan(dest ...any) error }) (Post, error) {
 }
 
 func (p *Postgres) listPosts(ctx context.Context, q string, arg any, limit int) ([]Post, error) {
-	rows, err := p.pool.Query(ctx, q, arg, limit)
+	return p.listPostsQuery(ctx, q, arg, limit)
+}
+
+func (p *Postgres) listPostsQuery(ctx context.Context, q string, args ...any) ([]Post, error) {
+	rows, err := p.pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

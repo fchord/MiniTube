@@ -161,12 +161,22 @@ func (p *Postgres) ListChannelVideos(ctx context.Context, channelID uuid.UUID, k
 	var err error
 	if kind == "long" {
 		q += `v.kind IN ('long', 'audio')` + visibleVideoSQL(ownerView)
-		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT $2`
-		rows, err = p.pool.Query(ctx, q, channelID, limit)
+		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC`
+		if limit > 0 {
+			q += ` LIMIT $2`
+			rows, err = p.pool.Query(ctx, q, channelID, limit)
+		} else {
+			rows, err = p.pool.Query(ctx, q, channelID)
+		}
 	} else {
 		q += `v.kind = $2` + visibleVideoSQL(ownerView)
-		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT $3`
-		rows, err = p.pool.Query(ctx, q, channelID, kind, limit)
+		q += ` ORDER BY COALESCE(v.published_at, v.created_at) DESC`
+		if limit > 0 {
+			q += ` LIMIT $3`
+			rows, err = p.pool.Query(ctx, q, channelID, kind, limit)
+		} else {
+			rows, err = p.pool.Query(ctx, q, channelID, kind)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -334,8 +344,14 @@ func (p *Postgres) SetVideoVisibility(ctx context.Context, id string, visibility
 }
 
 func (p *Postgres) ListDeletedVideos(ctx context.Context, channelID uuid.UUID, kind string, limit int) ([]Video, error) {
-	q := videoSelect + ` WHERE v.channel_id = $1 AND v.kind = $2 AND v.visibility = 'deleted' ORDER BY v.updated_at DESC LIMIT $3`
-	rows, err := p.pool.Query(ctx, q, channelID, kind, limit)
+	q := videoSelect + ` WHERE v.channel_id = $1 AND v.kind = $2 AND v.visibility = 'deleted' ORDER BY v.updated_at DESC`
+	var rows pgx.Rows
+	var err error
+	if limit > 0 {
+		rows, err = p.pool.Query(ctx, q+` LIMIT $3`, channelID, kind, limit)
+	} else {
+		rows, err = p.pool.Query(ctx, q, channelID, kind)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -748,7 +748,7 @@ func (s *Server) listChannelVideosReal(w http.ResponseWriter, r *http.Request) {
 	}
 	viewer := viewerID(r)
 	include := viewer != nil && *viewer == ch.OwnerUserID
-	items, err := s.store.ListChannelVideos(r.Context(), ch.ID, kind, include, parseLimit(r))
+	items, err := s.store.ListChannelVideos(r.Context(), ch.ID, kind, include, parseChannelListLimit(r))
 	if err != nil {
 		writeErr(w, err)
 		return

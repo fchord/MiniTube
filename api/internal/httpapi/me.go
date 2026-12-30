@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"minitube/api/internal/auth"
@@ -221,4 +222,11 @@ func parseLimit(r *http.Request) int {
 		n = 50
 	}
 	return n
+}
+
+func parseChannelListLimit(r *http.Request) int {
+	if strings.TrimSpace(r.URL.Query().Get("limit")) == "" {
+		return 0
+	}
+	return parseLimit(r)
 }
