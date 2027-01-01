@@ -110,11 +110,19 @@ func visibleLiveSQL(ownerView bool) string {
 }
 
 func (p *Postgres) ListChannelLives(ctx context.Context, channelID uuid.UUID, ownerView bool, limit int) ([]Live, error) {
-	return p.listLives(ctx, liveSelect+` WHERE l.channel_id = $1`+visibleLiveSQL(ownerView)+` ORDER BY l.created_at DESC LIMIT $2`, channelID, limit)
+	q := liveSelect + ` WHERE l.channel_id = $1` + visibleLiveSQL(ownerView) + ` ORDER BY l.created_at DESC`
+	if limit > 0 {
+		return p.listLives(ctx, q+` LIMIT $2`, channelID, limit)
+	}
+	return p.listLives(ctx, q, channelID)
 }
 
 func (p *Postgres) ListDeletedLives(ctx context.Context, channelID uuid.UUID, limit int) ([]Live, error) {
-	return p.listLives(ctx, liveSelect+` WHERE l.channel_id = $1 AND l.visibility = 'deleted' ORDER BY l.updated_at DESC LIMIT $2`, channelID, limit)
+	q := liveSelect + ` WHERE l.channel_id = $1 AND l.visibility = 'deleted' ORDER BY l.updated_at DESC`
+	if limit > 0 {
+		return p.listLives(ctx, q+` LIMIT $2`, channelID, limit)
+	}
+	return p.listLives(ctx, q, channelID)
 }
 
 func (p *Postgres) ListPublicLive(ctx context.Context, limit int) ([]Live, error) {

@@ -115,6 +115,9 @@ func TestShortsPlaybackPage(t *testing.T) {
 	if !strings.Contains(chBody, `class="thumb-actions"`) || strings.Contains(chBody, ".media-pick {\n      position: absolute;\n      top: 6px;\n      left: 6px;") {
 		t.Fatal("manage checkbox should sit at the top-right, with the hide eye on its left")
 	}
+	if !strings.Contains(chBody, `loadJSON(base + "/videos")`) {
+		t.Fatal("channel page should load the long/audio list without a 20-item cap")
+	}
 	for _, name := range []string{"shorts-engine.js", "shorts-worklet.js", "shorts-worker.js", "shorts-decode-worker.js", "client-cap.js"} {
 		if _, err := watchHTML.ReadFile(name); err != nil {
 			t.Fatalf("missing %s: %v", name, err)

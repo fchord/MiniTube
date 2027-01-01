@@ -200,7 +200,7 @@ func (s *Server) listChannelPosts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	items, err := s.store.ListPostsByChannel(r.Context(), ch.ID, parseLimit(r))
+	items, err := s.store.ListPostsByChannel(r.Context(), ch.ID, parseChannelListLimit(r))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -372,7 +372,7 @@ func (s *Server) feedPage(w http.ResponseWriter, r *http.Request) {
 	s.servePage(w, "feed.html", "")
 }
 
-const staticAssetVersion = "20261229h"
+const staticAssetVersion = "20261231a"
 
 func (s *Server) servePage(w http.ResponseWriter, file, slot string) {
 	s.servePageEx(w, file, slot, nil)

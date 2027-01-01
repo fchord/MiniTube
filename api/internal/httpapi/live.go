@@ -198,7 +198,7 @@ func (s *Server) listChannelLive(w http.ResponseWriter, r *http.Request) {
 	}
 	viewer := viewerID(r)
 	ownerView := viewer != nil && *viewer == ch.OwnerUserID
-	items, err := s.store.ListChannelLives(r.Context(), ch.ID, ownerView, parseLimit(r))
+	items, err := s.store.ListChannelLives(r.Context(), ch.ID, ownerView, parseChannelListLimit(r))
 	if err != nil {
 		writeErr(w, err)
 		return
